@@ -295,6 +295,10 @@ class _HomeState extends State<HomeScreen> {
       await pickApps(context, mode);
       if (!mounted) return;
     }
+    if (!(store.p.getBool('asked_bat') ?? false)) {
+      store.p.setBool('asked_bat', true);
+      await _ch.invokeMethod('batteryOpt'); // pide que Android no cierre la app durante la sesión
+    }
     final ok = await _ch.invokeMethod<bool>('isEnabled') ?? false;
     if (!ok) {
       if (!mounted) return;
@@ -315,7 +319,7 @@ class _HomeState extends State<HomeScreen> {
               ));
       return;
     }
-    if (store.blockNotifs && !(await _ch.invokeMethod<bool>('hasDnd') ?? false)) {
+    if (store.blockNotifs && (mode == 2 || store.strict) && !(await _ch.invokeMethod<bool>('hasDnd') ?? false)) {
       if (!mounted) return;
       final go = await showDialog<bool>(
           context: context,
@@ -875,6 +879,7 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
     // modo flexible: ni "No molestar" ni apagar la pantalla (se pueden ver vídeos en las apps permitidas)
     _ch.invokeMethod('setDnd', _soft ? false : store.blockNotifs);
     _ch.invokeMethod('setBlocking', true);
+    _ch.invokeMethod('sessionOn');
     if (!_soft) _ch.invokeMethod('lockScreen'); // apaga la pantalla
     _scheduleEnd();
     _t = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
@@ -895,6 +900,7 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
     _focusT?.cancel();
     _ch.invokeMethod('cancelEnd');
     _ch.invokeMethod('setBlocking', false);
+    _ch.invokeMethod('sessionOff');
     super.dispose();
   }
 

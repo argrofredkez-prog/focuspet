@@ -1,7 +1,10 @@
 package com.focuspet.focuspet
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +17,7 @@ class BlockerService : AccessibilityService() {
         @Volatile var blocking = false
         @Volatile var extra: Set<String> = emptySet() // apps permitidas (modo flexible)
         @Volatile var wantDnd = false // silenciar notificaciones mientras se bloquea
+        @Volatile private var lastPkg: String? = null
 
         private fun syncDnd() {
             val ctx = instance?.applicationContext ?: return
@@ -35,6 +39,25 @@ class BlockerService : AccessibilityService() {
             "com.google.android.deskclock", "com.android.deskclock", "com.sec.android.app.clockpackage", "com.oneplus.deskclock"
         )
 
+        // Guarda el estado: si el sistema reinicia la app o el servicio, el bloqueo y las apps permitidas se conservan
+        fun save(ctx: Context) {
+            ctx.getSharedPreferences("focuspet_native", Context.MODE_PRIVATE).edit()
+                .putBoolean("bs_blocking", blocking)
+                .putStringSet("bs_extra", extra)
+                .putBoolean("bs_dnd", wantDnd)
+                .apply()
+        }
+
+        private fun restore(ctx: Context) {
+            if (blocking) return
+            val p = ctx.getSharedPreferences("focuspet_native", Context.MODE_PRIVATE)
+            if (p.getBoolean("bs_blocking", false) && System.currentTimeMillis() < p.getLong("sess_end", 0L)) {
+                blocking = true
+                extra = p.getStringSet("bs_extra", emptySet())?.toSet() ?: emptySet()
+                wantDnd = p.getBoolean("bs_dnd", false)
+            }
+        }
+
         // Apaga la pantalla (bloqueo) 1,5 s después de empezar la sesión
         fun lock() {
             handler.postDelayed({ instance?.lockNow() }, 1500)
@@ -55,21 +78,25 @@ class BlockerService : AccessibilityService() {
         }
     }
 
-    override fun onServiceConnected() { running = true; instance = this }
+    // Al enchufar el cargador: recupera el bloqueo si el sistema lo había perdido y, en estricto, vuelve a apagar la pantalla
+    private val power = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            restore(applicationContext)
+            if (blocking && extra.isEmpty()) handler.postDelayed({ lockNow() }, 2000)
+        }
+    }
+
+    override fun onServiceConnected() {
+        running = true
+        instance = this
+        restore(applicationContext)
+        try { registerReceiver(power, IntentFilter(Intent.ACTION_POWER_CONNECTED)) } catch (e: Exception) { }
+    }
 
     override fun onUnbind(intent: Intent?): Boolean {
         running = false; instance = null
+        try { unregisterReceiver(power) } catch (e: Exception) { }
         return super.onUnbind(intent)
-    }
-
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val e = event ?: return
-        if (!blocking || e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val pkg = e.packageName?.toString() ?: return
-        if (pkg == packageName || pkg in allowed || pkg in extra || pkg.contains("inputmethod")) return
-        // modo flexible: se puede usar el móvil (pantalla de inicio / lista de apps) para abrir las permitidas
-        if (extra.isNotEmpty() && (pkg in launchers || pkg == "android" || pkg.startsWith("com.google.android.gms"))) return
-        bringAppToFront()
     }
 
     private val launchers: Set<String> by lazy {
@@ -80,6 +107,36 @@ class BlockerService : AccessibilityService() {
         } catch (e: Exception) {
             emptySet()
         }
+    }
+
+    private fun isOk(pkg: String): Boolean {
+        if (pkg == packageName || pkg in allowed || pkg.contains("inputmethod")) return true
+        // pantallas de carga / pantalla de bloqueo del fabricante: no cuentan como otra app
+        if (pkg.contains("charg") || pkg.contains("keyguard") || pkg.contains("aodservice") || pkg.contains("lockscreen")) return true
+        val ex = extra
+        if (ex.any { pkg == it || pkg.startsWith("$it.") }) return true
+        // modo flexible: pantalla de inicio, avisos del sistema y servicios de Google
+        return ex.isNotEmpty() && (pkg in launchers || pkg == "android" || pkg.startsWith("com.google.android.gms"))
+    }
+
+    // en modo flexible una ventana pasajera de otra app no te echa: se vuelve a comprobar antes de redirigir
+    private val recheck = Runnable {
+        val cur = lastPkg
+        if (blocking && cur != null && !isOk(cur)) bringAppToFront()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val e = event ?: return
+        if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val pkg = e.packageName?.toString() ?: return
+        lastPkg = pkg
+        if (!blocking || isOk(pkg)) return
+        if (extra.isEmpty()) {
+            bringAppToFront() // estricto: al instante
+            return
+        }
+        handler.removeCallbacks(recheck)
+        handler.postDelayed(recheck, 900)
     }
 
     fun lockNow() {

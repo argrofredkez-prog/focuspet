@@ -124,6 +124,7 @@ object EndAlarm {
             if (now - p.getLong("last_fire", 0L) < 20_000L) return
             p.edit().putLong("last_fire", now).apply()
         }
+        try { ctx.stopService(Intent(ctx, SessionService::class.java)) } catch (e: Throwable) { }
         try { Dnd.disable(ctx) } catch (e: Throwable) { }
         waitDndOff(ctx)
         if (vib) buzz(ctx)

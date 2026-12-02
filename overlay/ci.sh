@@ -31,6 +31,9 @@ perms = ('<uses-permission android:name="android.permission.POST_NOTIFICATIONS" 
          '    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />\n'
          '    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />\n'
          '    <uses-permission android:name="android.permission.WAKE_LOCK" />\n'
+         '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n'
+         '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />\n'
+         '    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n'
          '    ')
 q = ('<intent>\n            <action android:name="android.intent.action.MAIN" />\n'
      '            <category android:name="android.intent.category.LAUNCHER" />\n        </intent>\n        ')

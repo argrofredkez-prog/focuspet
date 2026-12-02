@@ -187,12 +187,6 @@ class _PetPainter extends CustomPainter {
     c.drawPath(p, _l(_d(base), 1.6));
   }
 
-  Path _heart(Offset o, double r) => Path()
-    ..moveTo(o.dx, o.dy + r * .9)
-    ..cubicTo(o.dx - r * 1.6, o.dy - r * .2, o.dx - r * .7, o.dy - r * 1.2, o.dx, o.dy - r * .4)
-    ..cubicTo(o.dx + r * .7, o.dy - r * 1.2, o.dx + r * 1.6, o.dy - r * .2, o.dx, o.dy + r * .9)
-    ..close();
-
   void _sparkle(Canvas c, Offset o, double r) {
     c.drawPath(
         Path()

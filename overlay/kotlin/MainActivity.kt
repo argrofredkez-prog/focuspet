@@ -15,13 +15,14 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "focuspet/blocker")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "isEnabled" -> result.success(BlockerService.running)
+                    "isEnabled" -> result.success(BlockerService.running || a11yEnabled())
                     "openSettings" -> {
                         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         result.success(null)
                     }
                     "setBlocking" -> {
                         BlockerService.block(call.arguments as Boolean)
+                        BlockerService.save(applicationContext)
                         result.success(null)
                     }
                     "pause" -> {
@@ -34,6 +35,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "setAllowed" -> {
                         BlockerService.extra = (call.arguments as List<*>).map { it.toString() }.toSet()
+                        BlockerService.save(applicationContext)
                         result.success(null)
                     }
                     "getApps" -> {
@@ -75,6 +77,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "setDnd" -> {
                         BlockerService.wantDnd = call.arguments as Boolean
+                        BlockerService.save(applicationContext)
                         result.success(null)
                     }
                     "dndRestore" -> {
@@ -117,6 +120,26 @@ class MainActivity : FlutterActivity() {
                         )
                         result.success(null)
                     }
+                    "sessionOn" -> {
+                        try {
+                            val i = Intent(applicationContext, SessionService::class.java)
+                            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+                        } catch (e: Exception) { }
+                        result.success(null)
+                    }
+                    "sessionOff" -> {
+                        try { stopService(Intent(applicationContext, SessionService::class.java)) } catch (e: Exception) { }
+                        result.success(null)
+                    }
+                    "batteryOpt" -> {
+                        try {
+                            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                            if (Build.VERSION.SDK_INT >= 23 && !pm.isIgnoringBatteryOptimizations(packageName)) {
+                                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
+                            }
+                        } catch (e: Exception) { }
+                        result.success(null)
+                    }
                     "cancelEnd" -> {
                         EndAlarm.cancel(applicationContext)
                         result.success(null)
@@ -143,5 +166,11 @@ class MainActivity : FlutterActivity() {
             (getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator).cancel()
         } catch (e: Exception) {
         }
+    }
+
+    // ¿está activado en Ajustes > Accesibilidad? (aunque el servicio aún no se haya conectado tras un reinicio)
+    private fun a11yEnabled(): Boolean {
+        val s = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        return s.contains(packageName)
     }
 }
