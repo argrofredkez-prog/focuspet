@@ -151,6 +151,7 @@ class _HomeState extends State<HomeScreen> {
     _ch.invokeMethod('setupBedtime'); // pide permiso de notificaciones
     syncPetReminders(); // reprograma los avisos de las mascotas
     pruneAllowed();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _resumeSession());
     for (final k in const ['r2', 'r6', 'allowed_1', 'allowed']) {
       store.p.remove(k); // restos del modo entrenar
     }
@@ -288,6 +289,34 @@ class _HomeState extends State<HomeScreen> {
   Future<void> _go(Widget w) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     if (mounted) setState(() {});
+  }
+
+  // si la app se cerró en mitad de una sesión, se retoma donde estaba (o se cobra si ya terminó)
+  Future<void> _resumeSession() async {
+    final s = store.p.getString('active_session');
+    if (s == null || !mounted) return;
+    try {
+      final j = jsonDecode(s) as Map<String, dynamic>;
+      final end = DateTime.fromMillisecondsSinceEpoch(j['end'] as int);
+      if (DateTime.now().difference(end).inHours >= 12) {
+        store.p.remove('active_session');
+        return;
+      }
+      final again = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+              builder: (_) => FocusScreen(
+                  animal: Animal.values[j['a'] as int],
+                  minutes: j['m'] as int,
+                  phrases: loadPhrases(),
+                  mode: j['mode'] as int,
+                  strict: j['strict'] as bool,
+                  resumeEnd: end)));
+      if (mounted) setState(() {});
+      if (again == true && mounted) _start();
+    } catch (_) {
+      store.p.remove('active_session');
+    }
   }
 
   Future<void> _start() async {
@@ -834,6 +863,7 @@ class FocusScreen extends StatefulWidget {
   final List<String> phrases;
   final bool strict;
   final int mode; // 0 estudiar, 2 dormir
+  final DateTime? resumeEnd; // al recuperar una sesión interrumpida
   const FocusScreen({
     super.key,
     required this.animal,
@@ -841,13 +871,14 @@ class FocusScreen extends StatefulWidget {
     required this.phrases,
     required this.mode,
     required this.strict,
+    this.resumeEnd,
   });
   @override
   State<FocusScreen> createState() => _FocusState();
 }
 
 class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
-  late DateTime endAt = DateTime.now().add(Duration(minutes: widget.minutes));
+  late DateTime endAt = widget.resumeEnd ?? DateTime.now().add(Duration(minutes: widget.minutes));
   late final int total = widget.minutes * 60;
   late int remaining = total;
   late final List<String> phrases = List<String>.from(widget.phrases);
@@ -880,7 +911,7 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
     _ch.invokeMethod('setDnd', _soft ? false : store.blockNotifs);
     _ch.invokeMethod('setBlocking', true);
     _ch.invokeMethod('sessionOn');
-    if (!_soft) _ch.invokeMethod('lockScreen'); // apaga la pantalla
+    if (!_soft && widget.resumeEnd == null) _ch.invokeMethod('lockScreen'); // apaga la pantalla
     _scheduleEnd();
     _t = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     if (widget.mode != 2) {
@@ -911,6 +942,16 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
 
   // Avisa (y vibra) al terminar aunque la pantalla esté apagada
   void _scheduleEnd() {
+    // se guarda la sesión: si el sistema reinicia la app (p. ej. al enchufar el cable), se recupera
+    store.p.setString(
+        'active_session',
+        jsonEncode({
+          'a': widget.animal.index,
+          'm': widget.minutes,
+          'mode': widget.mode,
+          'strict': widget.strict,
+          'end': endAt.millisecondsSinceEpoch,
+        }));
     _ch.invokeMethod('scheduleEnd',
         {'at': endAt.millisecondsSinceEpoch, 'v': widget.mode != 2, 'mode': widget.mode});
   }
@@ -1048,6 +1089,7 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
   Future<void> _complete() async {
     if (done) return;
     done = true;
+    store.p.remove('active_session');
     _t?.cancel();
     // vibración y aviso al terminar (no depende de la alarma programada)
     _ch.invokeMethod('endBuzz', {'v': widget.mode != 2, 'mode': widget.mode});
@@ -1165,6 +1207,7 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
             ));
     if (yes == true && mounted) {
       done = true;
+      store.p.remove('active_session');
       _t?.cancel();
       setState(() => emotion = 'sad');
       await Future.delayed(const Duration(milliseconds: 2400));

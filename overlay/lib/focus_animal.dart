@@ -77,7 +77,7 @@ class _FocusAnimalState extends State<FocusAnimal> with TickerProviderStateMixin
     if (b == null) return const SizedBox();
     const ws = {'eyes': 40.0, 'back': 52.0, 'head': 40.0, 'body': 46.0, 'neck': 32.0, 'feet': 50.0};
     final w = (ws[it.slot] ?? 28.0) * sz / 100;
-    const ys = {'eyes': 33.0, 'neck': 54.0, 'face': 46.0, 'back': 70.0, 'hand': 62.0, 'body': 67.0, 'feet': 88.0};
+    const ys = {'eyes': 33.0, 'neck': 59.0, 'face': 46.0, 'back': 70.0, 'hand': 62.0, 'body': 67.0, 'feet': 88.0};
     final cy = ys[it.slot] ?? 6.0;
     final cx = it.slot == 'hand' ? 78.0 : 50.0;
     return Positioned(
@@ -449,6 +449,7 @@ class _AnimalPainter extends CustomPainter {
     }
     _paws(c);
     _claps(c);
+    _accessories(c, neck: true);
     _ears(c);
     _head(c);
     _face(c);
@@ -1431,13 +1432,13 @@ class _AnimalPainter extends CustomPainter {
 
   // punto de la curva de las diademas (de oreja a oreja)
   Offset _bz(double u) => Offset(
-      (1 - u) * (1 - u) * 27 + 2 * u * (1 - u) * 50 + u * u * 73,
-      (1 - u) * (1 - u) * 27 + 2 * u * (1 - u) * 2 + u * u * 27);
+      (1 - u) * (1 - u) * 26 + 2 * u * (1 - u) * 50 + u * u * 74,
+      (1 - u) * (1 - u) * 25 + 2 * u * (1 - u) * -3 + u * u * 25);
 
   void _band(Canvas c, Color col) {
     final bp = Path()
-      ..moveTo(27, 27)
-      ..quadraticBezierTo(50, 2, 73, 27);
+      ..moveTo(26, 25)
+      ..quadraticBezierTo(50, -3, 74, 25);
     c.drawPath(bp, _l(Color.lerp(col, Colors.black, 0.3)!, 5.6));
     c.drawPath(bp, _l(col, 4));
     c.drawPath(bp, _l(const Color(0x66FFFFFF), 1.2));
@@ -1464,8 +1465,10 @@ class _AnimalPainter extends CustomPainter {
   }
 
   // ---------------- complementos de la tienda ----------------
-  void _accessories(Canvas c) {
+  // neck = true: objetos del cuello (se pintan DEBAJO de la cabeza, rodeando el cuerpo); false: el resto, encima
+  void _accessories(Canvas c, {bool neck = false}) {
     for (final id in acc) {
+      if ((itemById(id).slot == 'neck') != neck) continue;
       switch (id) {
         case 'a_glasses':
           _both(c, () {
@@ -1540,34 +1543,42 @@ class _AnimalPainter extends CustomPainter {
           });
           break;
         case 'a_scarf':
-          final scarfR = RRect.fromRectAndRadius(
-              Rect.fromCenter(center: const Offset(50, 53), width: 40, height: 9), const Radius.circular(4.5));
-          c.drawRRect(scarfR, _f(const Color(0xFFE8445A)));
-          c.drawRRect(scarfR, _l(const Color(0xFFB82E44), 1));
-          for (final x in [38.0, 46.0, 54.0, 62.0]) {
-            c.drawLine(Offset(x, 49.5), Offset(x + 1.5, 56.5), _l(const Color(0x66FFFFFF), 1.6));
+          {
+            final band = Path()
+              ..moveTo(30, 55)
+              ..quadraticBezierTo(50, 69, 70, 55)
+              ..lineTo(70, 61)
+              ..quadraticBezierTo(50, 76, 30, 61)
+              ..close();
+            c.drawPath(band, _f(const Color(0xFFE8445A)));
+            for (final x in [38.0, 45.0, 52.0, 59.0, 66.0]) {
+              final t = (x - 30) / 40;
+              final yt = 55 + 28 * t * (1 - t);
+              c.drawLine(Offset(x, yt), Offset(x + 1.5, yt + 6.5), _l(const Color(0x66FFFFFF), 1.6));
+            }
+            c.drawPath(band, _l(const Color(0xFFB82E44), 1));
+            final tail = RRect.fromRectAndRadius(const Rect.fromLTWH(56, 64, 9, 17), const Radius.circular(3));
+            c.drawRRect(tail, _f(const Color(0xFFE8445A)));
+            c.drawRRect(tail, _l(const Color(0xFFB82E44), 1));
+            for (final x in [58.5, 61.0, 63.5]) {
+              c.drawLine(Offset(x, 66), Offset(x, 79), _l(const Color(0x55FFFFFF), 1.2));
+            }
           }
-          final tail = RRect.fromRectAndRadius(Rect.fromLTWH(58, 55, 8, 15), const Radius.circular(3));
-          c.drawRRect(tail, _f(const Color(0xFFE8445A)));
-          c.drawRRect(tail, _l(const Color(0xFFB82E44), 1));
           break;
         case 'a_bowtie':
-          final tieCol = _f(const Color(0xFF3F51B5));
-          c.drawPath(
-              Path()
-                ..moveTo(50, 55)
-                ..lineTo(60, 49)
-                ..lineTo(60, 61)
-                ..close(),
-              tieCol);
-          c.drawPath(
-              Path()
-                ..moveTo(50, 55)
-                ..lineTo(40, 49)
-                ..lineTo(40, 61)
-                ..close(),
-              tieCol);
-          c.drawCircle(const Offset(50, 55), 3, _f(const Color(0xFF2A3790)));
+          {
+            final tieCol = _f(const Color(0xFF3F51B5));
+            for (final d in [-1.0, 1.0]) {
+              final w = Path()
+                ..moveTo(50, 60)
+                ..lineTo(50 + d * 11, 54)
+                ..lineTo(50 + d * 11, 66)
+                ..close();
+              c.drawPath(w, tieCol);
+              c.drawPath(w, _l(const Color(0xFF2A3790), 0.8));
+            }
+            c.drawCircle(const Offset(50, 60), 3, _f(const Color(0xFF2A3790)));
+          }
           break;
         case 'a_wizard':
           final wz = Path()
@@ -1768,11 +1779,12 @@ class _AnimalPainter extends CustomPainter {
           break;
         case 'a_hb_cat':
           {
-            _band(c, const Color(0xFF3B3B4E));
+            // orejitas sobre el contorno de la cabeza y la cinta por encima de su base
             _both(c, () {
-              c.drawPath(Path()..moveTo(31, 22)..lineTo(32, 3)..lineTo(44, 13)..close(), _f(const Color(0xFF3B3B4E)));
-              c.drawPath(Path()..moveTo(34, 18)..lineTo(34.5, 8)..lineTo(41, 13.5)..close(), _f(const Color(0xFFFF8FB8)));
+              c.drawPath(Path()..moveTo(29, 21)..lineTo(32, -2)..lineTo(46, 11)..close(), _f(const Color(0xFF3B3B4E)));
+              c.drawPath(Path()..moveTo(33, 16)..lineTo(34.5, 3)..lineTo(42, 10.5)..close(), _f(const Color(0xFFFF8FB8)));
             });
+            _band(c, const Color(0xFF3B3B4E));
           }
           break;
         case 'a_hb_rainbow':
@@ -1780,8 +1792,8 @@ class _AnimalPainter extends CustomPainter {
             const rbh = [Color(0xFFFF6B8B), Color(0xFFFFB04C), Color(0xFFFFE066), Color(0xFF7DDFA8), Color(0xFF7ED6FF), Color(0xFFB59CFF)];
             for (int i = 0; i < rbh.length; i++) {
               final bp = Path()
-                ..moveTo(27, 27 + i * 0.9)
-                ..quadraticBezierTo(50, 2 + i * 0.9, 73, 27 + i * 0.9);
+                ..moveTo(26, 25 + i * 0.9)
+                ..quadraticBezierTo(50, -3 + i * 0.9, 74, 25 + i * 0.9);
               c.drawPath(bp, _l(rbh[i], 1.1));
             }
           }
@@ -1790,21 +1802,22 @@ class _AnimalPainter extends CustomPainter {
           {
             final tp = Path()
               ..moveTo(35, 16)
-              ..lineTo(37, 7)
-              ..lineTo(43, 12)
-              ..lineTo(50, 2)
-              ..lineTo(57, 12)
-              ..lineTo(63, 7)
+              ..lineTo(37, 6)
+              ..lineTo(43, 10)
+              ..lineTo(50, -1)
+              ..lineTo(57, 10)
+              ..lineTo(63, 6)
               ..lineTo(65, 16)
+              ..quadraticBezierTo(50, 9, 35, 16)
               ..close();
             c.drawPath(tp, _g(tp.getBounds(), const Color(0xFFFFF3B0), const Color(0xFFE8B52E)));
             c.drawPath(tp, _l(const Color(0xFFC99A00), 1));
-            c.drawCircle(const Offset(50, 8), 2.2, _f(const Color(0xFFFF5C9A)));
+            c.drawCircle(const Offset(50, 5), 2.2, _f(const Color(0xFFFF5C9A)));
             for (final x in [42.0, 58.0]) {
               c.drawCircle(Offset(x, 12), 1.5, _f(const Color(0xFF6CC6FF)));
             }
             for (final x in [37.0, 63.0]) {
-              c.drawCircle(Offset(x, 7), 1.3, _f(Colors.white));
+              c.drawCircle(Offset(x, 6), 1.3, _f(Colors.white));
             }
           }
           break;
@@ -1874,28 +1887,35 @@ class _AnimalPainter extends CustomPainter {
           break;
         case 'a_necklace':
           for (int i = 0; i < 9; i++) {
-            final an = pi * (0.12 + i * 0.095);
-            final o = Offset(50 + 15 * cos(an), 46 + 12 * sin(an));
+            final an = pi * (0.1 + i * 0.1);
+            final o = Offset(50 + 16 * cos(an), 52 + 12 * sin(an));
             c.drawCircle(o, 2, _f(const Color(0xFFFFF8F0)));
             c.drawCircle(o, 2, _l(const Color(0xFFD6C2D8), 0.7));
           }
           break;
         case 'a_neck_heart':
-          c.drawArc(Rect.fromCenter(center: const Offset(50, 46), width: 30, height: 24), 0.2, pi - 0.4, false,
+          c.drawArc(Rect.fromCenter(center: const Offset(50, 52), width: 32, height: 24), 0.15, pi - 0.3, false,
               _l(const Color(0xFFE8B52E), 1.1));
-          c.drawPath(_heartP(const Offset(50, 60), 3.4), _f(const Color(0xFFFF4F86)));
-          c.drawPath(_heartP(const Offset(50, 60), 3.4), _l(const Color(0xFFB82E5E), 0.7));
+          c.drawPath(_heartP(const Offset(50, 67), 3.4), _f(const Color(0xFFFF4F86)));
+          c.drawPath(_heartP(const Offset(50, 67), 3.4), _l(const Color(0xFFB82E5E), 0.7));
           break;
         case 'a_neck_bell':
           {
-            final bd = RRect.fromRectAndRadius(const Rect.fromLTWH(37, 50, 26, 5), const Radius.circular(2.5));
-            c.drawRRect(bd, _f(const Color(0xFFE8445A)));
-            for (final x in [42.0, 50.0, 58.0]) {
-              c.drawCircle(Offset(x, 52.5), 0.9, _f(Colors.white));
+            final bd = Path()
+              ..moveTo(33, 55)
+              ..quadraticBezierTo(50, 66, 67, 55)
+              ..lineTo(67, 60)
+              ..quadraticBezierTo(50, 71, 33, 60)
+              ..close();
+            c.drawPath(bd, _f(const Color(0xFFE8445A)));
+            c.drawPath(bd, _l(const Color(0xFFB82E44), 0.8));
+            for (final x in [41.0, 50.0, 59.0]) {
+              final t = (x - 33) / 34;
+              c.drawCircle(Offset(x, 57.5 + 11 * t * (1 - t) * 2.2), 0.9, _f(Colors.white));
             }
-            c.drawCircle(const Offset(50, 58), 3.4, _f(const Color(0xFFFFD84D)));
-            c.drawCircle(const Offset(50, 58), 3.4, _l(const Color(0xFFC99A1E), 0.8));
-            c.drawLine(const Offset(46.8, 58.5), const Offset(53.2, 58.5), _l(const Color(0xFFC99A1E), 0.8));
+            c.drawCircle(const Offset(50, 67), 3.4, _f(const Color(0xFFFFD84D)));
+            c.drawCircle(const Offset(50, 67), 3.4, _l(const Color(0xFFC99A1E), 0.8));
+            c.drawLine(const Offset(46.8, 67.5), const Offset(53.2, 67.5), _l(const Color(0xFFC99A1E), 0.8));
           }
           break;
         case 'a_gl_heart':
