@@ -31,24 +31,21 @@ Future<List<Map<String, String>>> _installedApps() async {
   return raw.map((e) => Map<String, String>.from(e as Map)).toList();
 }
 
-// quita de las apps permitidas las que ya no existen (ocupaban hueco sin verse)
-Future<void> pruneAllowed() async {
-  try {
-    final pkgs = {for (final a in await _installedApps()) a['pkg']!};
-    if (pkgs.isEmpty) return;
-    for (final md in const [0]) {
-      final cur = store.allowedFor(md);
-      final ok = [for (final k in cur) if (pkgs.contains(k.split('|').first)) k];
-      if (ok.length != cur.length) store.setAllowed(md, ok);
-    }
-  } catch (_) {}
-}
-
 Future<void> pickApps(BuildContext context, int mode) async {
-  final apps = await _installedApps();
-  final pkgs = {for (final a in apps) a['pkg']!};
-  // solo cuentan las apps instaladas; marcar otra con 3 elegidas sustituye a la más antigua
-  final sel = <String>{for (final k in store.allowedFor(mode)) if (pkgs.contains(k.split('|').first)) k.split('|').first};
+  final installed = await _installedApps();
+  final stored = store.allowedFor(mode);
+  // nombres conocidos: instaladas + las guardadas (para no perder la selección aunque Android no liste la app)
+  final nm = <String, String>{
+    for (final k in stored) k.split('|').first: k.contains('|') ? k.substring(k.indexOf('|') + 1) : k,
+    for (final a in installed) a['pkg']!: a['name']!,
+  };
+  final sel = <String>{for (final k in stored) k.split('|').first};
+  final shown = <Map<String, String>>[
+    ...installed,
+    for (final k in sel)
+      if (!installed.any((a) => a['pkg'] == k)) {'pkg': k, 'name': '${nm[k]} (no disponible)'},
+  ];
+  var full = false;
   if (!context.mounted) return;
   await showDialog(
       context: context,
@@ -58,39 +55,39 @@ Future<void> pickApps(BuildContext context, int mode) async {
               content: SizedBox(
                 width: double.maxFinite,
                 height: 380,
-                child: apps.isEmpty
-                    ? const Center(child: Text('No se han encontrado apps'))
-                    : Column(children: [
-                        const Text('Elige hasta 3. Con 3 marcadas, elegir otra sustituye a la primera.',
-                            style: TextStyle(fontSize: 12)),
-                        Expanded(
-                          child: ListView(children: [
-                            for (final a in apps)
-                              CheckboxListTile(
-                                  dense: true,
-                                  title: Text(a['name']!),
-                                  value: sel.contains(a['pkg']),
-                                  onChanged: (v) {
-                                    final k = a['pkg']!;
-                                    setS(() {
-                                      if (v == true) {
-                                        if (sel.length >= 3) sel.remove(sel.first);
-                                        sel.add(k);
-                                      } else {
-                                        sel.remove(k);
-                                      }
-                                    });
-                                  }),
-                          ]),
-                        ),
-                      ]),
+                child: Column(children: [
+                  Text(full ? 'Máximo 3: desmarca una para elegir otra.' : 'Marca o desmarca hasta 3 apps. Se guardan siempre.',
+                      style: TextStyle(fontSize: 12, color: full ? Colors.red : null)),
+                  Expanded(
+                    child: ListView(children: [
+                      for (final a in shown)
+                        CheckboxListTile(
+                            dense: true,
+                            title: Text(a['name']!),
+                            value: sel.contains(a['pkg']),
+                            onChanged: (v) {
+                              final k = a['pkg']!;
+                              setS(() {
+                                if (v == true) {
+                                  if (sel.length >= 3) {
+                                    full = true;
+                                  } else {
+                                    sel.add(k);
+                                  }
+                                } else {
+                                  sel.remove(k);
+                                  full = false;
+                                }
+                              });
+                            }),
+                    ]),
+                  ),
+                ]),
               ),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(c), child: const Text('Listo'))
-              ],
+              actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Listo'))],
             ),
           ));
-  store.setAllowed(mode, [for (final a in apps) if (sel.contains(a['pkg'])) '${a['pkg']}|${a['name']}']);
+  store.setAllowed(mode, [for (final k in sel) '$k|${nm[k] ?? k}']);
 }
 
 Future<void> main() async {
@@ -150,9 +147,8 @@ class _HomeState extends State<HomeScreen> {
     super.initState();
     _ch.invokeMethod('setupBedtime'); // pide permiso de notificaciones
     syncPetReminders(); // reprograma los avisos de las mascotas
-    pruneAllowed();
     WidgetsBinding.instance.addPostFrameCallback((_) => _resumeSession());
-    for (final k in const ['r2', 'r6', 'allowed_1', 'allowed']) {
+    for (final k in const ['r2', 'r6']) {
       store.p.remove(k); // restos del modo entrenar
     }
     _ch.invokeMethod('cancelReminder', 2);

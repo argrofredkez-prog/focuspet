@@ -169,9 +169,11 @@ class Store {
 
   bool get strict => p.getBool('strict') ?? true;
   // apps permitidas en modo no estricto, por estado (0 estudiar)
+  // Apps permitidas (máx. 3): lista única y estable, igual en todas las versiones (se migra de claves antiguas)
   List<String> allowedFor(int mode) =>
-      p.getStringList('allowed_$mode') ?? <String>[];
+      p.getStringList('allowed_apps') ?? p.getStringList('allowed_$mode') ?? p.getStringList('allowed') ?? <String>[];
   void setAllowed(int mode, List<String> l) {
+    p.setStringList('allowed_apps', l);
     p.setStringList('allowed_$mode', l);
   }
 

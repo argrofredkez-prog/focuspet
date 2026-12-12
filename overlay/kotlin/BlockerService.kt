@@ -101,9 +101,10 @@ class BlockerService : AccessibilityService() {
 
     private val launchers: Set<String> by lazy {
         try {
-            packageManager.queryIntentActivities(
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
-            ).map { it.activityInfo.packageName }.toSet()
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val l = packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toMutableSet()
+            packageManager.resolveActivity(home, 0)?.activityInfo?.packageName?.let { l.add(it) }
+            l.toSet()
         } catch (e: Exception) {
             emptySet()
         }
@@ -116,7 +117,11 @@ class BlockerService : AccessibilityService() {
         val ex = extra
         if (ex.any { pkg == it || pkg.startsWith("$it.") }) return true
         // modo flexible: pantalla de inicio, avisos del sistema y servicios de Google
-        return ex.isNotEmpty() && (pkg in launchers || pkg == "android" || pkg.startsWith("com.google.android.gms"))
+        if (ex.isEmpty()) return false
+        // modo flexible: pantalla de inicio y multitarea (aunque Android no deje listar los launchers), avisos y servicios de Google
+        return pkg in launchers || pkg == "android" || pkg.startsWith("com.google.android.gms") ||
+            pkg.contains("launcher") || pkg.endsWith(".home") || pkg.contains(".home.") ||
+            pkg == "com.google.android.googlequicksearchbox" || pkg.contains("recents")
     }
 
     // en modo flexible una ventana pasajera de otra app no te echa: se vuelve a comprobar antes de redirigir

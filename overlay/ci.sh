@@ -36,7 +36,9 @@ perms = ('<uses-permission android:name="android.permission.POST_NOTIFICATIONS" 
          '    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n'
          '    ')
 q = ('<intent>\n            <action android:name="android.intent.action.MAIN" />\n'
-     '            <category android:name="android.intent.category.LAUNCHER" />\n        </intent>\n        ')
+     '            <category android:name="android.intent.category.LAUNCHER" />\n        </intent>\n        '
+     '<intent>\n            <action android:name="android.intent.action.MAIN" />\n'
+     '            <category android:name="android.intent.category.HOME" />\n        </intent>\n        ')
 m = m.replace('android:label="focuspet"', 'android:label="FOKUS ON!"')
 m = m.replace('|density|uiMode"', '|density|uiMode|navigation|colorMode|mcc|mnc|touchscreen"')
 if 'BlockerService' not in m:
