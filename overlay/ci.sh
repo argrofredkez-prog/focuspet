@@ -1,6 +1,30 @@
 #!/usr/bin/env bash
 # Crea el proyecto Flutter y copia el código (se ejecuta desde la raíz del repositorio)
 set -e
+# Espejo de Maven Central de Google: evita el error 429 "Too Many Requests" de repo.maven.apache.org en GitHub Actions
+mkdir -p ~/.gradle/init.d
+cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        def r = maven { url mirror }
+        remove(r)
+        add(0, r)
+    }
+}
+allprojects {
+    buildscript.repositories {
+        def r = maven { url mirror }
+        remove(r)
+        add(0, r)
+    }
+    repositories {
+        def r = maven { url mirror }
+        remove(r)
+        add(0, r)
+    }
+}
+GRADLE
 flutter create --org com.focuspet --project-name focuspet --platforms android app
 cd app
 # firma fija: así la app se actualiza encima sin perder los datos (accesorios, monedas...)
