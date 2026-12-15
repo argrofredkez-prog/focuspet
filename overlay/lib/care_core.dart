@@ -61,11 +61,12 @@ class CareCfg {
   static const int interactionCooldownMs = 3000;
   static const double petHappiness = 2.0;
   static const int petXp = 1;
+  static const int petXpDailyCap = 10; // las caricias no se pueden «farmear»
 
   // ---- limpieza ----
   static const double scrubHygienePerPx = 0.12;
   static const double scrubPxPerStain = 120.0;
-  static const int xpPerStain = 3;
+  static const int xpPerStain = 2;
 
   // ---- progresión (nivel = XP acumulada; etapas por nivel) ----
   static const int xpBase = 40, xpGrowth = 5; // xpNeeded(nivel) = 40 + 5 · nivel
@@ -73,18 +74,18 @@ class CareCfg {
   static const int juvenileLevel = 5, adultLevel = 15;
 
   // ---- estudio: el tiempo de estudio da monedas y XP ----
-  static const double minutesPerCoin = 3.0, sleepMinutesPerCoin = 10.0;
-  static const double softFactor = 0.5; // modo no estricto
+  static const double minutesPerCoin = 5.0, sleepMinutesPerCoin = 20.0;
+  static const double softFactor = 0.4; // modo no estricto
   static const List<List<double>> longSession = [
-    [120, 1.5],
-    [60, 1.3],
-    [30, 1.15],
+    [120, 1.4],
+    [60, 1.25],
+    [30, 1.1],
   ]; // [más de X minutos, multiplicador]
-  static const double studyXpPerMinute = 1.0, sleepXpFactor = 0.25;
+  static const double studyXpPerMinute = 0.5, sleepXpFactor = 0.25;
 
   // ---- minijuegos ----
-  static const double pointsPerCoin = 10.0, pointsPerXp = 20.0;
-  static const int minigameDailyCoinCap = 30; // el estudio sigue siendo la fuente principal de monedas
+  static const double pointsPerCoin = 20.0, pointsPerXp = 50.0;
+  static const int minigameDailyCoinCap = 15; // el estudio sigue siendo la fuente principal de monedas
   static const double gameHappiness = 15.0, gameEnergy = -10.0;
   static const int fruitLives = 3, fruitPoints = 10;
   static const double fruitSpeed0 = 0.30, fruitSpeedGain = 0.002; // fracción de pantalla por segundo (+ por punto)
@@ -93,12 +94,13 @@ class CareCfg {
 
   // ---- objetos de la tienda (comida y pociones) ----
   static const List<CareItem> items = [
-    CareItem('cn_basic', '🍎', 'Manzana', 'food', 8, hunger: 25, xp: 10),
-    CareItem('cn_sweet', '🍬', 'Caramelo', 'food', 6, hunger: 8, happiness: 20, xp: 5),
-    CareItem('cn_soup', '🍲', 'Sopa', 'food', 14, hunger: 20, health: 15, xp: 10, minLevel: 2),
-    CareItem('cn_prem', '🍰', 'Tarta', 'food', 20, hunger: 50, happiness: 5, xp: 15, minLevel: 3),
-    CareItem('cn_hp', '💊', 'Poción de salud', 'potion', 30, health: 50, xp: 5),
-    CareItem('cn_pe', '⚡', 'Poción de energía', 'potion', 24, energy: 40, xp: 5),
+    CareItem('cn_water', '💧', 'Agua', 'food', 3, hunger: 10, health: 3, xp: 2),
+    CareItem('cn_basic', '🍎', 'Manzana', 'food', 8, hunger: 25, xp: 5),
+    CareItem('cn_sweet', '🍬', 'Caramelo', 'food', 6, hunger: 8, happiness: 20, xp: 2),
+    CareItem('cn_soup', '🍲', 'Sopa', 'food', 14, hunger: 20, health: 15, xp: 5, minLevel: 2),
+    CareItem('cn_prem', '🍰', 'Tarta', 'food', 20, hunger: 50, happiness: 5, xp: 8, minLevel: 3),
+    CareItem('cn_hp', '💊', 'Poción de salud', 'potion', 30, health: 50, xp: 3),
+    CareItem('cn_pe', '⚡', 'Poción de energía', 'potion', 24, energy: 40, xp: 3),
   ];
 
   // ---- colores del cuerpo (cosméticos) ----

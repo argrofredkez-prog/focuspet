@@ -347,6 +347,11 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
 
   @override
   Widget build(BuildContext context) {
+    if (isMystery(widget.animal)) {
+      return Scaffold(
+          appBar: AppBar(title: const Text('Descanso 🎮')),
+          body: const Center(child: Text('🥚 Tu huevo aún no ha nacido', style: TextStyle(fontSize: 18))));
+    }
     final mm = (timeLeft.ceil() ~/ 60).toString().padLeft(2, '0');
     final ss = (timeLeft.ceil() % 60).toString().padLeft(2, '0');
     const st = TextStyle(fontSize: 18, fontWeight: FontWeight.w700);

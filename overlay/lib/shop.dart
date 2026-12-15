@@ -134,7 +134,17 @@ class _ShopState extends State<ShopScreen> {
       ]);
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
+  Widget build(BuildContext context) => isMystery(a) ? _mystery() : _shopBody(context);
+
+  Widget _mystery() => Scaffold(
+      appBar: AppBar(title: const Text('Tienda 🛒')),
+      body: const Center(
+          child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('🥚 Tu huevo aún no ha nacido.\nVuelve cuando eclosione.',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 18)))));
+
+  Widget _shopBody(BuildContext context) => DefaultTabController(
         length: 3,
         child: Scaffold(
           appBar: AppBar(

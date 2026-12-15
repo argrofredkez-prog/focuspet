@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'care.dart';
 import 'care_core.dart';
+import 'pets.dart';
 import 'focus_animal.dart';
 
 const kInk = Color(0xFF4A3B5C);
@@ -25,10 +26,13 @@ double nightLevel() {
   return 0.0;
 }
 
-Color inkFor(Animal a, int scene) =>
-    (a == Animal.cocodrilo || scene == 2 || scene == 6 || scene == 16 || scene == 19 || nightLevel() >= 0.5)
-        ? Colors.white
-        : kInk;
+Color inkFor(Animal a, int scene) {
+  final secret = isMystery(a); // el huevo misterioso no revela el animal por el color del texto
+  return ((!secret && (a == Animal.cocodrilo || scene == 2 || scene == 6 || scene == 16 || scene == 19)) ||
+          nightLevel() >= 0.5)
+      ? Colors.white
+      : kInk;
+}
 
 class Item {
   final String id, name, emoji, kind, slot; // kind: food | acc | scene ; slot: head | eyes | neck
@@ -161,6 +165,24 @@ const stageNames = ['Huevo 🥚', 'Pequeño', 'Mediano', 'Grande'];
 const stageScale = [1.0, 0.62, 0.82, 1.0];
 int stageOf(int xp) => CareCfg.stageOfXp(xp); // etapas por nivel (CONFIG en care_core.dart)
 int stageNow(Animal a) => stageOf(store.xp(a));
+
+/// Huevo aún sin eclosionar del animal que está creciendo: no se revela cuál es (ni por color, fondo, tienda ni mascota).
+bool isMystery(Animal a) => a == store.growing && stageNow(a) == 0;
+String animalTitle(Animal a) => isMystery(a) ? 'Huevo misterioso 🥚' : animalLabels[a]!;
+
+String? evolutionMessage(Animal a, int before, int after) {
+  if (after <= before) return null;
+  var m = before == 0
+      ? '🐣 ¡Ha nacido tu ${animalLabels[a]}!'
+      : '✨ ¡Tu ${animalLabels[a]} ha evolucionado: ${stageNames[after]}!';
+  if (after == 3) {
+    final next = store.growing;
+    m += (next != null && next != a)
+        ? '\n🥚 ¡Ha aparecido un nuevo huevo misterioso!'
+        : '\n🏆 ¡Ya tienes los 4 animales adultos!';
+  }
+  return m;
+}
 double animalScale(Animal a) => stageScale[stageNow(a)];
 int dressStage(Animal a) => stageNow(a) < 1 ? 1 : stageNow(a);
 double dressScale(Animal a) => stageScale[stageNow(a) < 1 ? 1 : stageNow(a)]; // la tienda enseña el animal vestido, aunque sea huevo
@@ -227,6 +249,55 @@ class Store {
   int xp(Animal a) => p.getInt('xp_${a.name}') ?? 0;
   void addXp(Animal a, int v) {
     p.setInt('xp_${a.name}', xp(a) + v);
+  }
+
+  // ---------- animales: solo uno crece cada vez (orden aleatorio; el primero es un huevo misterioso) ----------
+  List<Animal>? _order;
+  List<Animal> get order {
+    final cached = _order;
+    if (cached != null) return cached;
+    final saved = p.getStringList('anim_order');
+    if (saved != null && saved.length == Animal.values.length) {
+      final l = <Animal>[];
+      for (final n in saved) {
+        for (final a in Animal.values) {
+          if (a.name == n && !l.contains(a)) l.add(a);
+        }
+      }
+      if (l.length == Animal.values.length) {
+        _order = l;
+        return l;
+      }
+    }
+    final l = [...Animal.values]..shuffle();
+    p.setStringList('anim_order', [for (final a in l) a.name]);
+    for (final a in Animal.values) {
+      p.setInt('xp_${a.name}', 0); // la XP antigua no cuenta en la nueva progresión
+    }
+    _order = l;
+    return l;
+  }
+
+  /// El animal que está creciendo ahora (el único con necesidades); null si ya son adultos los 4.
+  Animal? get growing {
+    for (final a in order) {
+      if (stageOf(xp(a)) < 3) return a;
+    }
+    return null;
+  }
+
+  /// Animal que recibe la XP de las sesiones.
+  Animal get xpAnimal => growing ?? order.last;
+
+  bool unlocked(Animal a) {
+    final g = growing;
+    return g == null || order.indexOf(a) <= order.indexOf(g);
+  }
+
+  Animal pickable(int? idx) {
+    final a = (idx != null && idx >= 0 && idx < Animal.values.length) ? Animal.values[idx] : null;
+    if (a != null && unlocked(a)) return a;
+    return growing ?? order.last;
   }
 
   // Complementos puestos (uno por zona: cabeza, ojos, cuello)

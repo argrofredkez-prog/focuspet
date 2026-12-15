@@ -64,6 +64,20 @@ class PetStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final g = store.growing;
+    if (animal != g) {
+      // animal ya adulto: no tiene necesidades; se muestra cómo va el que está creciendo
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 40),
+        child: Column(children: [
+          Text('${animalTitle(animal)} · Adulto 🌟 · sin necesidades',
+              style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 15)),
+          if (g != null)
+            Text('Creciendo ahora: ${animalTitle(g)} · Nv ${CareCfg.levelOf(store.xp(g))} · ⭐ ${store.xp(g)}',
+                style: TextStyle(color: ink, fontSize: 13)),
+        ]),
+      );
+    }
     final xp = store.xp(animal);
     final st = stageOf(xp);
     final h = store.hunger(animal);

@@ -53,7 +53,8 @@ class Care {
 
   void sync() {
     final now = DateTime.now().millisecondsSinceEpoch;
-    SimulationEngine.catchUp(s, now, simulate: stageNow(a) > 0); // el huevo no necesita cuidados
+    // solo el animal que está creciendo (y ya nacido) tiene necesidades; los demás quedan congelados
+    SimulationEngine.catchUp(s, now, simulate: a == store.growing && stageNow(a) > 0);
     if (now - _lastSave > 15000) save();
   }
 
@@ -203,9 +204,22 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
     final after = store.xp(a);
     final lb = CareCfg.levelOf(before), la = CareCfg.levelOf(after);
     final sb = CareCfg.stageOfXp(before), sa = CareCfg.stageOfXp(after);
-    if (sa > sb) {
-      _burst('✨', Offset(_ss.width / 2, _ss.height * 0.4), 8);
-      _msg('✨ ¡Tu animal ha evolucionado: ${stageNames[sa]}!');
+    final evo = evolutionMessage(a, sb, sa);
+    if (evo != null) {
+      _burst(sa == 3 ? '🎉' : '✨', Offset(_ss.width / 2, _ss.height * 0.4), 8);
+      if (sa == 3) {
+        showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                  title: const Text('¡Enhorabuena! 🎉'),
+                  content: Text(evo),
+                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vale'))],
+                )).then((_) {
+          if (mounted) Navigator.pop(context); // ya es adulto: deja de necesitar cuidados
+        });
+      } else {
+        _msg(evo);
+      }
     } else if (la > lb) {
       _burst('⭐', Offset(_ss.width / 2, _ss.height * 0.4), 8);
       _msg('⬆️ ¡Nivel $la!');
@@ -215,8 +229,16 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
   // ---------- acciones ----------
   void _pet(Offset at) {
     if (_egg) return;
-    final xp = SimulationEngine.pet(c.s, DateTime.now().millisecondsSinceEpoch);
+    var xp = SimulationEngine.pet(c.s, DateTime.now().millisecondsSinceEpoch);
     if (xp == 0) return; // enfriamiento
+    xp = min(xp, max(0, CareCfg.petXpDailyCap - _petXpToday())); // tope diario de XP por caricias
+    if (xp > 0) {
+      if (store.p.getString('pet_day') != _today) {
+        store.p.setString('pet_day', _today);
+        store.p.setInt('pet_xp', 0);
+      }
+      store.p.setInt('pet_xp', (store.p.getInt('pet_xp') ?? 0) + xp);
+    }
     c.save();
     _gain(xp);
     _burst('💗', at, 5);
@@ -320,6 +342,8 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
     final n = DateTime.now();
     return '${n.year}-${n.month}-${n.day}';
   }
+
+  int _petXpToday() => store.p.getString('pet_day') == _today ? (store.p.getInt('pet_xp') ?? 0) : 0;
 
   int _coinsToday() => store.p.getString('mg_day') == _today ? (store.p.getInt('mg_coins') ?? 0) : 0;
 

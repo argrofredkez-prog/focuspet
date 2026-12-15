@@ -135,7 +135,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeState extends State<HomeScreen> {
-  Animal animal = Animal.values[store.p.getInt('animal') ?? 0];
+  Animal animal = store.pickable(store.p.getInt('animal'));
   int mode = (DateTime.now().hour >= 22 || DateTime.now().hour < 6) ? 2 : 0;
   late double minutes = mode == 2 ? 480.0 : 25.0;
   String? bubble;
@@ -193,6 +193,9 @@ class _HomeState extends State<HomeScreen> {
     });
   }
 
+  void _mysteryMsg() => ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('🥚 Tu huevo aún no ha nacido: estudia para incubarlo')));
+
   // Menú con las herramientas extra
   void _more() {
     showModalBottomSheet(
@@ -227,7 +230,11 @@ class _HomeState extends State<HomeScreen> {
               title: const Text('Mascota y avisos'),
               onTap: () {
                 Navigator.pop(c);
-                _go(PetsScreen(animal: animal));
+                if (isMystery(animal)) {
+                  _mysteryMsg();
+                } else {
+                  _go(PetsScreen(animal: animal));
+                }
               }),
           ListTile(
               leading: const Text('📊', style: TextStyle(fontSize: 26)),
@@ -241,7 +248,11 @@ class _HomeState extends State<HomeScreen> {
               title: const Text('Descanso: minijuego'),
               onTap: () {
                 Navigator.pop(c);
-                _go(GameScreen(animal: animal));
+                if (isMystery(animal)) {
+                  _mysteryMsg();
+                } else {
+                  _go(GameScreen(animal: animal));
+                }
               }),
           ListTile(
               leading: const Text('😊', style: TextStyle(fontSize: 26)),
@@ -404,8 +415,16 @@ class _HomeState extends State<HomeScreen> {
                 Text('🪙 ${store.coins}',
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
                 const Spacer(),
-                icon('🏠', () => _go(CareScreen(animal: animal))),
-                icon('🛒', () => _go(ShopScreen(animal: animal))),
+                icon('🏠', () {
+                  final g = store.growing;
+                  if (g == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('🏆 ¡Tus 4 animales son adultos! Ya no necesitan cuidados')));
+                  } else {
+                    _go(CareScreen(animal: g));
+                  }
+                }),
+                icon('🛒', () => isMystery(animal) ? _mysteryMsg() : _go(ShopScreen(animal: animal))),
                 IconButton(
                     onPressed: _more,
                     padding: EdgeInsets.zero,
@@ -432,7 +451,7 @@ class _HomeState extends State<HomeScreen> {
                       child: tinted(animal, FocusAnimal(
                           animal: animal,
                           size: 200,
-                          mode: mode,
+                          mode: mode == 0 ? -1 : mode, // el equipo de estudio se pone al empezar la sesión
                           acc: store.accIds(animal),
                           scale: animalScale(animal),
                           egg: stageNow(animal) == 0,
@@ -448,9 +467,9 @@ class _HomeState extends State<HomeScreen> {
                   child: bubble == null ? null : Center(child: ComicBubble(text: bubble!))),
               const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
-                for (final a in Animal.values)
+                for (final a in store.order.where((x) => store.unlocked(x)))
                   ChoiceChip(
-                      label: AnimalIcon(a, 26),
+                      label: isMystery(a) ? const Text('🥚', style: TextStyle(fontSize: 22)) : AnimalIcon(a, 26),
                       selected: a == animal,
                       onSelected: (_) {
                         setState(() => animal = a);
@@ -816,7 +835,7 @@ class _PhrasesState extends State<PhrasesScreen> {
     return Scaffold(
       appBar: AppBar(
           title: const Text('Mis frases 💬'),
-          backgroundColor: animalColors[widget.animal],
+          backgroundColor: isMystery(widget.animal) ? const Color(0xFFD1C4E9) : animalColors[widget.animal],
           foregroundColor: ink),
       body: AnimalBackground(
         animal: widget.animal,
@@ -899,12 +918,26 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
   bool talking = false; // boca en movimiento solo unos segundos
   String? emotion; // focus | sad | happy
   Timer? _emoT;
+  late bool _geared = widget.mode != 0 || widget.resumeEnd != null; // false: aún sin gafas ni cuaderno
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (widget.mode != 2) {
+    if (widget.mode == 0 && !_geared) {
+      // al empezar: se pone las gafas, coge el cuaderno y pone cara de concentración
+      Future.delayed(const Duration(milliseconds: 600), () {
+        if (!mounted) return;
+        setState(() {
+          _geared = true;
+          emotion = 'focus';
+        });
+        _emoT?.cancel();
+        _emoT = Timer(const Duration(seconds: 5), () {
+          if (mounted && emotion == 'focus') setState(() => emotion = null);
+        });
+      });
+    } else if (widget.mode != 2) {
       emotion = 'focus';
       _emoT = Timer(const Duration(seconds: 3), () {
         if (mounted && emotion == 'focus') setState(() => emotion = null);
@@ -914,7 +947,16 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
     _ch.invokeMethod('setDnd', _soft ? false : store.blockNotifs);
     _ch.invokeMethod('setBlocking', true);
     _ch.invokeMethod('sessionOn');
-    if (!_soft && widget.resumeEnd == null) _ch.invokeMethod('lockScreen'); // apaga la pantalla
+    if (!_soft && widget.resumeEnd == null) {
+      // apaga la pantalla (en estudio, tras 4 s para que se vea cómo se pone el equipo de estudio)
+      if (widget.mode == 0) {
+        Future.delayed(const Duration(seconds: 4), () {
+          if (mounted && !done) _ch.invokeMethod('lockScreen');
+        });
+      } else {
+        _ch.invokeMethod('lockScreen');
+      }
+    }
     _scheduleEnd();
     _t = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     if (widget.mode != 2) {
@@ -1104,9 +1146,11 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
     store.coins = store.coins + earned;
     store.addMins(widget.mode, widget.minutes);
     // XP para la evolución
-    final stBefore = stageNow(widget.animal);
-    store.addXp(widget.animal, CareCfg.studyXp(m, sleep: widget.mode == 2, strict: widget.strict));
-    final stAfter = stageNow(widget.animal);
+    final xa = store.xpAnimal; // la XP va siempre al animal que está creciendo
+    final stBefore = stageNow(xa);
+    store.addXp(xa, CareCfg.studyXp(m, sleep: widget.mode == 2, strict: widget.strict));
+    final stAfter = stageNow(xa);
+    final evo = evolutionMessage(xa, stBefore, stAfter);
     const extra = '';
     if (!mounted) return;
     setState(() => emotion = 'happy');
@@ -1122,8 +1166,7 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
               title: Text(widget.mode == 2 ? '¡Buenos días! ☀️' : '¡Sesión completada! 🎉'),
               content: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('Has ganado $earned 🪙$extra'),
-                if (stAfter > stBefore)
-                  Text(stBefore == 0 ? '🐣 ¡Tu animal ha nacido!' : '✨ ¡Tu animal ha evolucionado: ${stageNames[stAfter]}!'),
+                if (evo != null) Text(evo, textAlign: TextAlign.center),
                 if (widget.mode != 2) Text('Hoy ${fmtMin(studyOn(DateTime.now()))} de ${fmtMin(goalMin)} · 🔥 ${streakDays()} días'),
                 if (loadPet(widget.animal) != null) ComicBubble(text: petPhrase()),
               ]),
@@ -1251,7 +1294,7 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
                     tinted(widget.animal, FocusAnimal(
                         animal: widget.animal,
                         size: 150,
-                        mode: widget.mode,
+                        mode: _geared ? widget.mode : -1,
                         acc: store.accIds(widget.animal),
                         scale: animalScale(widget.animal),
                         egg: stageNow(widget.animal) == 0,

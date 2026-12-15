@@ -42,7 +42,8 @@ class _AnimalBackgroundState extends State<AnimalBackground>
             child: AnimatedBuilder(
               animation: _c,
               builder: (_, __) => CustomPaint(
-                  painter: _BgPainter(widget.animal, _c.value, widget.scene)),
+                  painter: _BgPainter(widget.animal, _c.value, widget.scene,
+                      neutral: isMystery(widget.animal))),
             ),
           ),
         ),
@@ -55,7 +56,8 @@ class _BgPainter extends CustomPainter {
   final double t;
   final int scene;
   final bool useNight;
-  _BgPainter(this.animal, this.t, this.scene, {this.useNight = true});
+  final bool neutral; // huevo misterioso: fondo igual para todos
+  _BgPainter(this.animal, this.t, this.scene, {this.useNight = true, this.neutral = false});
 
   double _r(int i, int k) =>
       (sin(i * 12.9898 + k * 78.233) * 43758.5453).abs() % 1.0;
@@ -70,8 +72,30 @@ class _BgPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
-    _paintBase(canvas, s);
+    if (neutral) {
+      _neutralBg(canvas, s);
+    } else {
+      _paintBase(canvas, s);
+    }
     _nightShade(canvas, s);
+  }
+
+  void _neutralBg(Canvas c, Size s) {
+    final r = Offset.zero & s;
+    c.drawRect(
+        r,
+        Paint()
+          ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFF3EEFB), Color(0xFFD9CCF0)]).createShader(r));
+    for (int i = 0; i < 12; i++) {
+      final f = (t * 2 + i / 12) % 1.0;
+      final x = s.width * ((i * 0.37 + 0.11) % 1.0);
+      final y = s.height * (1 - f);
+      c.drawCircle(Offset(x, y), 3 + (i % 3) * 2.0,
+          Paint()..color = Color.fromARGB((90 * sin(f * pi)).round(), 255, 255, 255));
+    }
   }
 
   void _paintBase(Canvas canvas, Size s) {

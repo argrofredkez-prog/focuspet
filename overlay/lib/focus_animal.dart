@@ -97,7 +97,7 @@ class _FocusAnimalState extends State<FocusAnimal> with TickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final color = animalColors[widget.animal]!;
+    final color = widget.egg ? const Color(0xFFD1C4E9) : animalColors[widget.animal]!;
     final sz = widget.size;
     return RepaintBoundary(
         child: SizedBox(
@@ -255,7 +255,7 @@ class _AnimalPainter extends CustomPainter {
       : emo == 'fight'
       ? Offset(23 + 3 * sin(DateTime.now().millisecondsSinceEpoch / 140), 34)
       : (mode == 0
-          ? const Offset(37, 62)
+          ? Offset.lerp(const Offset(22, 56), const Offset(37, 62), Curves.easeOutCubic.transform(min(1.0, put * 1.4)))!
           : (mode == 2 ? const Offset(40, 73) : const Offset(22, 56)));
 
   // mano a una distancia corta del hombro (brazo de tamaño real)
@@ -474,13 +474,13 @@ class _AnimalPainter extends CustomPainter {
     if (mode == 2) _pillow(c);
     if (mode == 0 && clap < 0) {
       c.save();
-      c.translate(0, -10);
+      c.translate(0, -10 + (1 - Curves.easeOutCubic.transform(min(1.0, max(0.0, put * 1.4 - 0.2)))) * 30);
       _book(c);
       c.restore();
     }
+    if (stage == 1 && mode != 0 && mode != 2) _bottle(c); // pequeño: biberón (lo sujeta la zarpa derecha)
     _paws(c);
     _claps(c);
-    if (stage == 1) _bottle(c); // pequeño: biberón
     _accessories(c, neck: true);
     c.restore();
     c.save();
@@ -523,6 +523,18 @@ class _AnimalPainter extends CustomPainter {
 
   // rasgos propios: bebé = mechón de pelo · adulto = cejas, colmillos o destellos
   void _ageTraits(Canvas c) {
+    if (emo == 'focus') {
+      // líneas de tensión de cómic: «estoy concentrado»
+      _both(c, () {
+        for (final l in const [
+          [Offset(22, 15), Offset(16, 11)],
+          [Offset(20, 22), Offset(13, 20)],
+          [Offset(21, 29), Offset(14, 30)],
+        ]) {
+          c.drawLine(l[0], l[1], _l(const Color(0xFF8E7CC3), 1.6));
+        }
+      });
+    }
     if (stage == 1) {
       c.drawPath(
           Path()
@@ -584,8 +596,8 @@ class _AnimalPainter extends CustomPainter {
 
   void _bottle(Canvas c) {
     c.save();
-    c.translate(75, 66);
-    c.rotate(-0.4);
+    c.translate(82.1, 53.7);
+    c.rotate(0.5);
     final glass = RRect.fromRectAndRadius(
         Rect.fromCenter(center: Offset.zero, width: 10, height: 17), const Radius.circular(3));
     c.drawRRect(glass, _f(const Color(0xDDEAF6FF)));
@@ -603,8 +615,6 @@ class _AnimalPainter extends CustomPainter {
       ..close();
     c.drawPath(tip, _f(const Color(0xFFFFC7A8)));
     c.drawPath(tip, _l(const Color(0xFFD99A78), 0.8));
-    c.drawCircle(const Offset(-2.5, 4), 3.6, _f(p.base));
-    c.drawCircle(const Offset(-2.5, 4), 3.6, _l(p.line, 0.9));
     c.restore();
   }
 
@@ -667,44 +677,22 @@ class _AnimalPainter extends CustomPainter {
       ..cubicTo(34, 94, 22, 86, 22, 72)
       ..cubicTo(22, 60, 31, 32, 50, 32)
       ..close();
-    c.drawPath(shape, _g(shape.getBounds(), Color.lerp(Colors.white, p.light, 0.5)!, Color.lerp(p.light, p.base, 0.6)!));
+    c.drawPath(shape, _g(shape.getBounds(), const Color(0xFFFFFFFF), const Color(0xFFD9CCF0)));
     c.save();
     c.clipPath(shape);
-    switch (a) {
-      case Animal.cerdo:
-        for (final o in const [Offset(32, 80), Offset(62, 72), Offset(48, 88), Offset(68, 86)]) {
-          c.drawCircle(o, 4.5, _f(const Color(0x66FF8FAB)));
-        }
-        break;
-      case Animal.unicornio:
-        c.drawPath(_starP(const Offset(33, 78), 4), _f(const Color(0xAAFFB3D1)));
-        c.drawPath(_starP(const Offset(66, 74), 3.6), _f(const Color(0xAAB8E0FF)));
-        c.drawPath(_starP(const Offset(52, 88), 3.4), _f(const Color(0xAAFFE066)));
-        break;
-      case Animal.tigre:
-        _both(c, () {
-          for (final y in [62.0, 72.0, 82.0]) {
-            c.drawLine(Offset(20, y), Offset(31, y + 3), _l(const Color(0xFF3A2A1E), 2.4));
-          }
-        });
-        break;
-      case Animal.cocodrilo:
-        for (final y in [76.0, 86.0]) {
-          for (final x in [34.0, 50.0, 66.0]) {
-            c.drawArc(Rect.fromCenter(center: Offset(x, y), width: 10, height: 6), 0, pi, false, _l(p.line, 0.9));
-          }
-        }
-        break;
+    // mismo dibujo para todos: no da pistas de qué animal es
+    for (final o in const [Offset(32, 80), Offset(62, 72), Offset(48, 88), Offset(68, 86), Offset(40, 70)]) {
+      c.drawCircle(o, 3.6, _f(const Color(0x55B39DDB)));
     }
     c.restore();
     c.drawOval(Rect.fromCenter(center: const Offset(37, 50), width: 8, height: 14), _f(const Color(0x66FFFFFF)));
-    c.drawPath(shape, _l(p.line, 1.4));
+    c.drawPath(shape, _l(const Color(0xFF7B6A94), 1.4));
     // carita dormida
     _both(c, () {
-      c.drawArc(Rect.fromCenter(center: const Offset(41, 64), width: 8, height: 5), 0.2, pi - 0.4, false, _l(p.line, 1.4));
+      c.drawArc(Rect.fromCenter(center: const Offset(41, 64), width: 8, height: 5), 0.2, pi - 0.4, false, _l(const Color(0xFF7B6A94), 1.4));
       c.drawCircle(const Offset(34.5, 69), 3.2, _f(const Color(0x66FF6F9C)));
     });
-    c.drawArc(Rect.fromCenter(center: const Offset(50, 67), width: 5, height: 3.5), 0.2, pi - 0.4, false, _l(p.line, 1.2));
+    c.drawArc(Rect.fromCenter(center: const Offset(50, 67), width: 5, height: 3.5), 0.2, pi - 0.4, false, _l(const Color(0xFF7B6A94), 1.2));
     // grietas
     if (k > 0.3) {
       const pts = [Offset(25, 58), Offset(33, 52), Offset(40, 59), Offset(48, 51), Offset(56, 59), Offset(64, 52), Offset(75, 58)];
@@ -1189,7 +1177,7 @@ class _AnimalPainter extends CustomPainter {
         }
       }
       if ((emo == 'focus' || emo == 'fight') && emo != 'happy' && emo != 'sad') {
-        c.drawLine(const Offset(33.5, 24.5), const Offset(43.5, 27), _l(ink, 1.8));
+        c.drawLine(const Offset(33.5, 23.8), const Offset(43.5, 27.4), _l(ink, emo == 'focus' ? 2.6 : 1.8));
       } else if (emo == 'sad') {
         c.drawLine(const Offset(34, 26.5), const Offset(43.5, 22.5), _l(ink, 1.8));
       }
