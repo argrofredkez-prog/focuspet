@@ -96,7 +96,7 @@ object EndAlarm {
         }
         b.setSmallIcon(ctx.applicationInfo.icon)
             .setContentTitle(if (mode == 2) "☀️ ¡Buenos días!" else "🎉 ¡Sesión terminada!")
-            .setContentText("Abre FOKUS ON! para cobrar tus monedas")
+            .setContentText("Abre FOCUS PET! para cobrar tus monedas")
             .setCategory(android.app.Notification.CATEGORY_ALARM).setContentIntent(open).setAutoCancel(true)
         nm.notify(20, b.build())
     }

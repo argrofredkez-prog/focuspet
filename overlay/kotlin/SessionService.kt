@@ -29,7 +29,7 @@ class SessionService : Service() {
         } else {
             b = Notification.Builder(this)
         }
-        b.setSmallIcon(applicationInfo.icon).setContentTitle("🔒 FOKUS ON! · sesión en curso")
+        b.setSmallIcon(applicationInfo.icon).setContentTitle("🔒 FOCUS PET! · sesión en curso")
             .setContentText("Mantén el enfoque").setContentIntent(open).setOngoing(true)
         try {
             if (Build.VERSION.SDK_INT >= 34) {

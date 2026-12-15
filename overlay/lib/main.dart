@@ -118,7 +118,7 @@ class FocusPetApp extends StatelessWidget {
         valueListenable: darkMode,
         builder: (_, dark, __) => MaterialApp(
           debugShowCheckedModeBanner: false,
-          title: 'FOKUS ON!',
+          title: 'FOCUS PET!',
           theme: _theme(Brightness.light),
           darkTheme: _theme(Brightness.dark),
           themeMode: dark ? ThemeMode.dark : ThemeMode.light,
@@ -237,24 +237,6 @@ class _HomeState extends State<HomeScreen> {
                 }
               }),
           ListTile(
-              leading: const Text('📊', style: TextStyle(fontSize: 26)),
-              title: const Text('Mi día'),
-              onTap: () {
-                Navigator.pop(c);
-                _stats();
-              }),
-          ListTile(
-              leading: const Text('🎮', style: TextStyle(fontSize: 26)),
-              title: const Text('Descanso: minijuego'),
-              onTap: () {
-                Navigator.pop(c);
-                if (isMystery(animal)) {
-                  _mysteryMsg();
-                } else {
-                  _go(GameScreen(animal: animal));
-                }
-              }),
-          ListTile(
               leading: const Text('😊', style: TextStyle(fontSize: 26)),
               title: const Text('Estados de ánimo'),
               onTap: () {
@@ -345,7 +327,7 @@ class _HomeState extends State<HomeScreen> {
           builder: (_) => AlertDialog(
                 title: const Text('Activa el bloqueo 🔒'),
                 content: const Text(
-                    'En Accesibilidad busca "FOKUS ON!" y actívalo. Solo se usa para saber qué app está abierta.'),
+                    'En Accesibilidad busca "FOCUS PET!" y actívalo. Solo se usa para saber qué app está abierta.'),
                 actions: [
                   TextButton(
                       onPressed: () {
@@ -364,7 +346,7 @@ class _HomeState extends State<HomeScreen> {
           builder: (c) => AlertDialog(
                 title: const Text('Bloquear notificaciones 🔕'),
                 content: const Text(
-                    'Para silenciar todo menos las llamadas, permite a FOKUS ON! el acceso a "No molestar".'),
+                    'Para silenciar todo menos las llamadas, permite a FOCUS PET! el acceso a "No molestar".'),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Abrir ajustes')),
                   TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Seguir sin bloquear')),

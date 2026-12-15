@@ -107,7 +107,7 @@ class BedtimeReceiver : BroadcastReceiver() {
                 }
             }
             4 -> Bedtime.notifyText(context, id, "🧠 Hora de repasar", "Mira qué temas te tocan repasar hoy")
-            8 -> Bedtime.notifyText(context, id, "😊 ¿Cómo te sientes hoy?", "Registra tu estado de ánimo en FOKUS ON!")
+            8 -> Bedtime.notifyText(context, id, "😊 ¿Cómo te sientes hoy?", "Registra tu estado de ánimo en FOCUS PET!")
             else -> Bedtime.notifyText(context, id, "📚 Hora de estudiar", "Abre la app y empieza tu sesión de estudio ✨")
         }
         Bedtime.schedule(context, id, h, m)

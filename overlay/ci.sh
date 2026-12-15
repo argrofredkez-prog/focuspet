@@ -40,7 +40,7 @@ q = ('<intent>\n            <action android:name="android.intent.action.MAIN" />
      '            <category android:name="android.intent.category.LAUNCHER" />\n        </intent>\n        '
      '<intent>\n            <action android:name="android.intent.action.MAIN" />\n'
      '            <category android:name="android.intent.category.HOME" />\n        </intent>\n        ')
-m = m.replace('android:label="focuspet"', 'android:label="FOKUS ON!"')
+m = m.replace('android:label="focuspet"', 'android:label="FOCUS PET!"')
 m = m.replace('|density|uiMode"', '|density|uiMode|navigation|colorMode|mcc|mnc|touchscreen"')
 if 'BlockerService' not in m:
     m = m.replace('<application', perms + '<application', 1)

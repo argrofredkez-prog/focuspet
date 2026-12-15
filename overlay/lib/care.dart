@@ -671,6 +671,22 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
         ]);
       });
 
+  // compra rápida con monedas cuando se agota
+  void _quickBuy(CareItem it) {
+    if (_level < it.minLevel) {
+      _msg('🔒 Se desbloquea en el nivel ${it.minLevel}');
+      return;
+    }
+    if (store.coins < it.price) {
+      _msg('Te faltan monedas 🪙 (${it.price})');
+      return;
+    }
+    store.coins = store.coins - it.price;
+    store.setInv(it.id, store.inv(it.id) + 1);
+    setState(() {});
+    _msg('Comprado ${it.emoji}  −${it.price} 🪙');
+  }
+
   Widget _food(CareItem it) {
     final n = store.inv(it.id);
     final locked = _level < it.minLevel;
@@ -680,10 +696,11 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
         decoration: BoxDecoration(color: Colors.white70, borderRadius: BorderRadius.circular(16)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(locked ? '🔒' : it.emoji, style: const TextStyle(fontSize: 30)),
-          Text(locked ? 'Nv ${it.minLevel}' : '${_effects(it)} x$n',
+          Text(locked ? 'Nv ${it.minLevel}' : (n < 1 ? '🪙 ${it.price}\ncomprar' : '${_effects(it)} x$n'),
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, color: kInk)),
         ]));
-    if (locked || n < 1) return Opacity(opacity: 0.45, child: item);
+    if (locked) return Opacity(opacity: 0.45, child: item);
+    if (n < 1) return GestureDetector(onTap: () => _quickBuy(it), child: Opacity(opacity: 0.8, child: item));
     return Semantics(
       label: '${it.name}, arrastra hasta la boca',
       child: Draggable<String>(
@@ -695,10 +712,13 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
   }
 
   Widget _potionBtn(CareItem it) => FilledButton.tonal(
-      onPressed: () => _useItem(it, Offset(_ss.width / 2, _ss.height * 0.5)),
+      onPressed: () => store.inv(it.id) < 1
+          ? _quickBuy(it)
+          : _useItem(it, Offset(_ss.width / 2, _ss.height * 0.5)),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(it.emoji, style: const TextStyle(fontSize: 26)),
-        Text('${_effects(it)} · x${store.inv(it.id)}', style: const TextStyle(fontSize: 11)),
+        Text(store.inv(it.id) < 1 ? '🪙 ${it.price} comprar' : '${_effects(it)} · x${store.inv(it.id)}',
+            style: const TextStyle(fontSize: 11)),
       ]));
 
   Widget _tray(Color ink) {
