@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'care_core.dart';
 import 'data.dart';
 import 'focus_animal.dart';
 
@@ -66,14 +67,13 @@ class PetStats extends StatelessWidget {
     final xp = store.xp(animal);
     final st = stageOf(xp);
     final h = store.hunger(animal);
-    final prev = st == 0 ? 0 : (st == 1 ? 50 : 150);
-    final next = st == 0 ? 50 : (st == 1 ? 150 : 150);
-    final prog = st == 2 ? 1.0 : (xp - prev) / (next - prev);
+    final lv = CareCfg.levelOf(xp);
+    final prog = CareCfg.xpIntoLevel(xp) / CareCfg.xpNeeded(lv);
     final mood = h > 60 ? '😋' : (h > 25 ? '🙂' : '🥺');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 40),
       child: Column(children: [
-        Text('${stageNames[st]} · ⭐ $xp  $mood',
+        Text('Nv $lv · ${stageNames[st]} · ⭐ $xp  $mood',
             style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 15)),
         const SizedBox(height: 4),
         _bar('🍽️', h / 100),

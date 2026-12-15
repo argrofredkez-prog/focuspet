@@ -18,11 +18,11 @@ class _ShopState extends State<ShopScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
   void _buy(Item it) {
-    if (store.coins < it.price) {
+    if (store.coins < it.cost) {
       _msg('Te faltan monedas 🪙');
       return;
     }
-    store.coins = store.coins - it.price;
+    store.coins = store.coins - it.cost;
     store.setInv(it.id, store.inv(it.id) + 1);
     setState(() {});
   }
@@ -37,7 +37,7 @@ class _ShopState extends State<ShopScreen> {
       );
 
   Widget _buyBtn(Item it) =>
-      FilledButton.tonal(onPressed: () => _buy(it), child: Text('🪙 ${it.price}'));
+      FilledButton.tonal(onPressed: () => _buy(it), child: Text('🪙 ${it.cost}'));
 
   Widget _accs() {
     final worn = store.accIds(a);
@@ -123,7 +123,7 @@ class _ShopState extends State<ShopScreen> {
           ListTile(
             leading: SizedBox(width: 40, child: Center(child: itemIcon(it))),
             title: Text(it.name),
-            subtitle: Text('Complemento (${slotNames[it.slot] ?? it.slot}) · 🪙 ${it.price}'),
+            subtitle: Text('Complemento (${slotNames[it.slot] ?? it.slot}) · 🪙 ${it.cost}'),
             trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () {
@@ -151,7 +151,7 @@ class _ShopState extends State<ShopScreen> {
               child: Row(children: [
                 Expanded(
                   child: FittedBox(
-                    child: FocusAnimal(animal: a, size: 130, acc: store.accIds(a)),
+                    child: FocusAnimal(animal: a, size: 130, acc: store.accIds(a), scale: dressScale(a), stage: dressStage(a)),
                   ),
                 ),
               ]),

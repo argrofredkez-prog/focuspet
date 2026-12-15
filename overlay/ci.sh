@@ -4,6 +4,8 @@ set -e
 # Espejo de Maven Central de Google: evita el error 429 "Too Many Requests" de repo.maven.apache.org en GitHub Actions
 mkdir -p ~/.gradle/init.d
 cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+// El espejo se añade solo a nivel de settings (plugins y dependencias). Las versiones nuevas de Flutter
+// prohíben repositorios a nivel de proyecto (FAIL_ON_PROJECT_REPOS) y eso rompía el build.
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
 beforeSettings { settings ->
     settings.pluginManagement.repositories {
@@ -11,14 +13,7 @@ beforeSettings { settings ->
         remove(r)
         add(0, r)
     }
-}
-allprojects {
-    buildscript.repositories {
-        def r = maven { url mirror }
-        remove(r)
-        add(0, r)
-    }
-    repositories {
+    settings.dependencyResolutionManagement.repositories {
         def r = maven { url mirror }
         remove(r)
         add(0, r)

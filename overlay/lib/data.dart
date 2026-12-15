@@ -3,6 +3,8 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'care.dart';
+import 'care_core.dart';
 import 'focus_animal.dart';
 
 const kInk = Color(0xFF4A3B5C);
@@ -13,8 +15,20 @@ const emojiOf = {
   Animal.cocodrilo: '🐲',
 };
 
+// Oscuridad nocturna 0..1: 0 de 8:00 a 18:00; sube hasta 21:00; máxima hasta las 5:00; baja hasta las 8:00
+double nightLevel() {
+  final n = DateTime.now();
+  final h = n.hour + n.minute / 60;
+  if (h >= 21 || h < 5) return 1.0;
+  if (h >= 18) return (h - 18) / 3;
+  if (h < 8) return 1 - (h - 5) / 3;
+  return 0.0;
+}
+
 Color inkFor(Animal a, int scene) =>
-    (a == Animal.cocodrilo || scene == 2 || scene == 6 || scene == 16 || scene == 19) ? Colors.white : kInk;
+    (a == Animal.cocodrilo || scene == 2 || scene == 6 || scene == 16 || scene == 19 || nightLevel() >= 0.5)
+        ? Colors.white
+        : kInk;
 
 class Item {
   final String id, name, emoji, kind, slot; // kind: food | acc | scene ; slot: head | eyes | neck
@@ -23,6 +37,8 @@ class Item {
   final Uint8List? img; // dibujo propio (PNG)
   const Item(this.id, this.name, this.emoji, this.price, this.kind,
       {this.hunger = 0, this.xp = 0, this.animal, this.slot = '', this.img});
+  // precio real en monedas (x2,5, redondeado a múltiplos de 5)
+  int get cost => (price / 2).round() * 5;
 }
 
 const catalog = <Item>[
@@ -140,9 +156,15 @@ const slotNames = {
 };
 const modeNames = ['Estudiar', 'Estudiar', 'Dormir'];
 const modeEmoji = ['📚', '📚', '😴'];
-const stageNames = ['Bebé', 'Joven', 'Adulto'];
-const stageScale = [0.72, 0.86, 1.0];
-int stageOf(int xp) => xp >= 150 ? 2 : (xp >= 50 ? 1 : 0);
+// Evolución: 0 huevo, 1 pequeño, 2 mediano, 3 grande. XP = minutos de concentración acumulados
+const stageNames = ['Huevo 🥚', 'Pequeño', 'Mediano', 'Grande'];
+const stageScale = [1.0, 0.62, 0.82, 1.0];
+int stageOf(int xp) => CareCfg.stageOfXp(xp); // etapas por nivel (CONFIG en care_core.dart)
+int stageNow(Animal a) => stageOf(store.xp(a));
+double animalScale(Animal a) => stageScale[stageNow(a)];
+int dressStage(Animal a) => stageNow(a) < 1 ? 1 : stageNow(a);
+double dressScale(Animal a) => stageScale[stageNow(a) < 1 ? 1 : stageNow(a)]; // la tienda enseña el animal vestido, aunque sea huevo
+double eggProg(Animal a) => (store.xp(a) / CareCfg.hatchXp).clamp(0.0, 1.0).toDouble();
 
 List<Item> allItems() => [...catalog, ...store.customs];
 Item itemById(String id) =>
@@ -232,24 +254,13 @@ class Store {
     p.setInt('scene_${a.name}', v);
   }
 
-  // Hambre 0..100: baja 4 puntos por hora
-  double hunger(Animal a) {
-    final kt = 'ht_${a.name}', kh = 'hg_${a.name}';
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (!p.containsKey(kt)) {
-      p.setInt(kt, now);
-      p.setDouble(kh, 80.0);
-      return 80.0;
-    }
-    final h = p.getDouble(kh) ?? 80.0;
-    final hours = (now - (p.getInt(kt) ?? now)) / 3600000.0;
-    return (h - hours * 4).clamp(0.0, 100.0).toDouble();
-  }
+  // Hambre 0..100: la lleva el sistema de cuidados (care.dart)
+  double hunger(Animal a) => Care.of(a).s.hunger;
 
   void feed(Animal a, int amount) {
-    final h = (hunger(a) + amount).clamp(0.0, 100.0).toDouble();
-    p.setDouble('hg_${a.name}', h);
-    p.setInt('ht_${a.name}', DateTime.now().millisecondsSinceEpoch);
+    final c = Care.of(a);
+    c.s.hunger = (c.s.hunger + amount).clamp(0.0, 100.0).toDouble();
+    c.save();
   }
 
   // ---------- artículos creados con dibujos ----------

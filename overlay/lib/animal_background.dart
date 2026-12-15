@@ -54,13 +54,27 @@ class _BgPainter extends CustomPainter {
   final Animal animal;
   final double t;
   final int scene;
-  _BgPainter(this.animal, this.t, this.scene);
+  final bool useNight;
+  _BgPainter(this.animal, this.t, this.scene, {this.useNight = true});
 
   double _r(int i, int k) =>
       (sin(i * 12.9898 + k * 78.233) * 43758.5453).abs() % 1.0;
 
+  // De noche cualquier fondo se oscurece (menos el de dormir, que ya es nocturno)
+  void _nightShade(Canvas c, Size s) {
+    if (!useNight || scene == 2) return;
+    final d = nightLevel();
+    if (d <= 0) return;
+    c.drawRect(Offset.zero & s, Paint()..color = Color.fromARGB((d * 140).round(), 8, 12, 48));
+  }
+
   @override
   void paint(Canvas canvas, Size s) {
+    _paintBase(canvas, s);
+    _nightShade(canvas, s);
+  }
+
+  void _paintBase(Canvas canvas, Size s) {
     if (scene >= 4) {
       _kawaii(canvas, s);
       return;
@@ -1643,7 +1657,7 @@ class ScenePreview extends StatelessWidget {
         child: SizedBox(
           width: 72,
           height: 54,
-          child: CustomPaint(painter: _BgPainter(animal, 0.12, scene)),
+          child: CustomPaint(painter: _BgPainter(animal, 0.12, scene, useNight: false)),
         ),
       );
 }

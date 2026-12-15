@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 
 class BlockerService : AccessibilityService() {
 
@@ -111,23 +112,43 @@ class BlockerService : AccessibilityService() {
     }
 
     private fun isOk(pkg: String): Boolean {
-        if (pkg == packageName || pkg in allowed || pkg.contains("inputmethod")) return true
+        if (pkg == packageName || pkg in allowed || pkg.contains("inputmethod") ||
+            pkg.contains("keyboard") || pkg.contains("honeyboard") || pkg.contains("swiftkey")) return true
         // pantallas de carga / pantalla de bloqueo del fabricante: no cuentan como otra app
         if (pkg.contains("charg") || pkg.contains("keyguard") || pkg.contains("aodservice") || pkg.contains("lockscreen")) return true
         val ex = extra
         if (ex.any { pkg == it || pkg.startsWith("$it.") }) return true
         // modo flexible: pantalla de inicio, avisos del sistema y servicios de Google
         if (ex.isEmpty()) return false
+        if (pkg.contains("permissioncontroller")) return true
         // modo flexible: pantalla de inicio y multitarea (aunque Android no deje listar los launchers), avisos y servicios de Google
         return pkg in launchers || pkg == "android" || pkg.startsWith("com.google.android.gms") ||
             pkg.contains("launcher") || pkg.endsWith(".home") || pkg.contains(".home.") ||
             pkg == "com.google.android.googlequicksearchbox" || pkg.contains("recents")
     }
 
-    // en modo flexible una ventana pasajera de otra app no te echa: se vuelve a comprobar antes de redirigir
+    // paquete de la ventana de app realmente activa (null si no se puede saber)
+    private fun fgPkg(): String? {
+        try {
+            val ws = windows ?: return null
+            var first: String? = null
+            for (w in ws) {
+                if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val p = w.root?.packageName?.toString() ?: continue
+                if (w.isActive || w.isFocused) return p
+                if (first == null) first = p
+            }
+            return first
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
+    // modo flexible: una ventana pasajera (teclado, aviso, diálogo) no te echa: se comprueba la app que de verdad está delante
     private val recheck = Runnable {
-        val cur = lastPkg
-        if (blocking && cur != null && !isOk(cur)) bringAppToFront()
+        if (!blocking || extra.isEmpty()) return@Runnable
+        val cur = fgPkg() ?: lastPkg
+        if (cur != null && !isOk(cur)) bringAppToFront()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -141,7 +162,7 @@ class BlockerService : AccessibilityService() {
             return
         }
         handler.removeCallbacks(recheck)
-        handler.postDelayed(recheck, 900)
+        handler.postDelayed(recheck, 1200)
     }
 
     fun lockNow() {

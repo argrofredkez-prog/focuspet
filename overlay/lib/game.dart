@@ -45,6 +45,7 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
   final List<_Obs> obs = [];
   final List<_Puff> puffs = [];
   bool playing = false;
+  bool paused = false;
   double total = 0, timeLeft = 0, meters = 0, speed = 230, y = 0, vy = 0, spawn = 1.5;
   double stumble = 0, duck = 0, bannerT = 0, dust = 0, scroll = 0, worldW = 400, worldH = 500;
   int level = 0, runBest = 0;
@@ -112,6 +113,7 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
     bannerT = 1.4;
     runBest = 0;
     playing = true;
+    paused = false;
     if (musicOn) _mch.invokeMethod('musicStart', 0);
     _last = Duration.zero;
     _ticker.start();
@@ -123,7 +125,7 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
   bool holding = false;
 
   void _jump() {
-    if (!playing || stumble > 0) return;
+    if (!playing || paused || stumble > 0) return;
     if (y == 0) {
       vy = 560;
       jumps = 1;
@@ -135,7 +137,7 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
   }
 
   void _duck() {
-    if (playing && y == 0 && stumble <= 0) duck = 0.55;
+    if (playing && !paused && y == 0 && stumble <= 0) duck = 0.55;
   }
 
   static const _small = ['🪨', '🍄', '🪨', '🧊', '🪨'];
@@ -245,7 +247,7 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
   void _tick(Duration d) {
     final dt = min((d - _last).inMicroseconds / 1000000.0, 0.05);
     _last = d;
-    if (!playing) return;
+    if (!playing || paused) return;
     timeLeft -= dt;
     if (timeLeft <= 0) {
       _finish();
@@ -323,12 +325,14 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
     _ticker.stop();
     _mch.invokeMethod('musicStop');
     playing = false;
+    paused = false;
     final r = max(runBest, meters.floor());
     final isBest = r > best;
     if (isBest) {
       best = r;
       store.p.setInt('bestm', r);
     }
+    store.p.setInt('lastrun', (store.p.getInt('lastrun') ?? 0) + r);
     setState(() {});
     showDialog(
         context: context,
@@ -348,6 +352,14 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
     const st = TextStyle(fontSize: 18, fontWeight: FontWeight.w700);
     return Scaffold(
       appBar: AppBar(title: const Text('Descanso 🎮'), actions: [
+        if (playing)
+          IconButton(
+              onPressed: () {
+                setState(() => paused = !paused);
+                if (musicOn) _mch.invokeMethod(paused ? 'musicPause' : 'musicResume');
+              },
+              tooltip: paused ? 'Continuar' : 'Pausa',
+              icon: Text(paused ? '▶️' : '⏸️', style: const TextStyle(fontSize: 22))),
         IconButton(
             onPressed: _toggleMusic,
             tooltip: 'Música',

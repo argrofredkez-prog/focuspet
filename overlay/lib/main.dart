@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'animal_background.dart';
+import 'care.dart';
+import 'care_core.dart';
 import 'data.dart';
 import 'focus_animal.dart';
 import 'pets.dart';
@@ -402,6 +404,7 @@ class _HomeState extends State<HomeScreen> {
                 Text('🪙 ${store.coins}',
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
                 const Spacer(),
+                icon('🏠', () => _go(CareScreen(animal: animal))),
                 icon('🛒', () => _go(ShopScreen(animal: animal))),
                 IconButton(
                     onPressed: _more,
@@ -426,12 +429,16 @@ class _HomeState extends State<HomeScreen> {
                   onTap: _talk,
                   child: Center(
                     child: FittedBox(
-                      child: FocusAnimal(
+                      child: tinted(animal, FocusAnimal(
                           animal: animal,
                           size: 200,
                           mode: mode,
                           acc: store.accIds(animal),
-                          emotion: mouth ? 'talk' : null),
+                          scale: animalScale(animal),
+                          egg: stageNow(animal) == 0,
+                          stage: dressStage(animal),
+                          eggProgress: eggProg(animal),
+                          emotion: mouth ? 'talk' : null)),
                     ),
                   ),
                 ),
@@ -1091,13 +1098,15 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
     _ch.invokeMethod('endBuzz', {'v': widget.mode != 2, 'mode': widget.mode});
     _ch.invokeMethod('cancelEnd');
     await _ch.invokeMethod('setBlocking', false);
-    // ~1 moneda cada 3 min; las sesiones largas rinden algo más (constancia)
+    // el tiempo de estudio da monedas y XP (todo el balance está en CareCfg)
     final m = widget.minutes;
-    final mult = m > 120 ? 1.5 : (m > 60 ? 1.3 : (m > 30 ? 1.15 : 1.0));
-    final base = widget.mode == 2 ? m / 10 : m / 3 * mult;
-    final earned = max(1, (base * (widget.strict ? 1.0 : 0.5)).round());
+    final earned = CareCfg.studyCoins(m, sleep: widget.mode == 2, strict: widget.strict);
     store.coins = store.coins + earned;
     store.addMins(widget.mode, widget.minutes);
+    // XP para la evolución
+    final stBefore = stageNow(widget.animal);
+    store.addXp(widget.animal, CareCfg.studyXp(m, sleep: widget.mode == 2, strict: widget.strict));
+    final stAfter = stageNow(widget.animal);
     const extra = '';
     if (!mounted) return;
     setState(() => emotion = 'happy');
@@ -1113,6 +1122,8 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
               title: Text(widget.mode == 2 ? '¡Buenos días! ☀️' : '¡Sesión completada! 🎉'),
               content: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('Has ganado $earned 🪙$extra'),
+                if (stAfter > stBefore)
+                  Text(stBefore == 0 ? '🐣 ¡Tu animal ha nacido!' : '✨ ¡Tu animal ha evolucionado: ${stageNames[stAfter]}!'),
                 if (widget.mode != 2) Text('Hoy ${fmtMin(studyOn(DateTime.now()))} de ${fmtMin(goalMin)} · 🔥 ${streakDays()} días'),
                 if (loadPet(widget.animal) != null) ComicBubble(text: petPhrase()),
               ]),
@@ -1237,12 +1248,16 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
                             strokeCap: StrokeCap.round,
                             color: ink,
                             backgroundColor: Colors.white38)),
-                    FocusAnimal(
+                    tinted(widget.animal, FocusAnimal(
                         animal: widget.animal,
                         size: 150,
                         mode: widget.mode,
                         acc: store.accIds(widget.animal),
-                        emotion: emotion ?? ((talking && widget.mode != 2) ? 'talk' : null)),
+                        scale: animalScale(widget.animal),
+                        egg: stageNow(widget.animal) == 0,
+                        stage: dressStage(widget.animal),
+                        eggProgress: eggProg(widget.animal),
+                        emotion: emotion ?? ((talking && widget.mode != 2) ? 'talk' : null))),
                     if (emotion == 'focus' || emotion == 'fight' || emotion == 'happy')
                       Positioned(
                           top: 0,
