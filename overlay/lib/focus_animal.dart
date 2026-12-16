@@ -25,6 +25,22 @@ const _pals = {
   Animal.cocodrilo: _Pal(Color(0xFF6CCB7A), Color(0xFFA6E8A8), Color(0xFFF5E6B8), Color(0xFF2F7D4F), Color(0xFFFF9F43)),
 };
 
+// Etapa bebé: colores pastel kawaii de las imágenes de referencia
+const _babyPals = {
+  Animal.cerdo: _Pal(Color(0xFFF8BDB8), Color(0xFFFCDAD4), Color(0xFFFBD3CD), Color(0xFFC77D80), Color(0xFFF0A3A8)),
+  Animal.unicornio: _Pal(Color(0xFFFFF8F4), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFC49AAE), Color(0xFFFFB6CB)),
+  Animal.tigre: _Pal(Color(0xFFF8C887), Color(0xFFFCE0B0), Color(0xFFFFF4E2), Color(0xFFB5805C), Color(0xFFF4A3AC)),
+  Animal.cocodrilo: _Pal(Color(0xFFA9E3CA), Color(0xFFCDF2E2), Color(0xFFFFF3C4), Color(0xFF7FA6AE), Color(0xFFF6A9B8)),
+};
+
+// Etapa adolescente: colores de las imágenes de referencia (pastel con chaleco de cuero y bandana)
+const _teenPals = {
+  Animal.cerdo: _Pal(Color(0xFFF6B5AE), Color(0xFFFBD3CC), Color(0xFFFAC9C2), Color(0xFFC07478), Color(0xFFEE9AA2)),
+  Animal.unicornio: _Pal(Color(0xFFD4EFE6), Color(0xFFEAF8F3), Color(0xFFFDF1EC), Color(0xFFB0889F), Color(0xFFFFB6CB)),
+  Animal.tigre: _Pal(Color(0xFFF5BC74), Color(0xFFFAD8A0), Color(0xFFFFF0D4), Color(0xFFA9714E), Color(0xFFF2989F)),
+  Animal.cocodrilo: _Pal(Color(0xFF9FD8BE), Color(0xFFC4EBD9), Color(0xFFFFEFB8), Color(0xFF6F98A0), Color(0xFFF2A0B0)),
+};
+
 /// Animal de cuerpo completo. mode: -1 neutro, 0 estudiar, 2 dormir.
 class FocusAnimal extends StatefulWidget {
   final Animal animal;
@@ -230,8 +246,10 @@ class _AnimalPainter extends CustomPainter {
   _AnimalPainter(this.a, this.mode, this.blink, this.acc, this.emo, this.clap, this.put,
       {this.egg = false, this.eggP = 0, this.stage = 2});
 
-  _Pal get p => _pals[a]!;
-  Color get _iris => a == Animal.cerdo
+  _Pal get p => stage == 1 ? _babyPals[a]! : _teenPals[a]!; // colores pastel de las imágenes
+  Color get _iris => stage >= 1
+      ? const Color(0xFF7C6BC4) // ojos violeta brillantes de bebé
+      : a == Animal.cerdo
       ? const Color(0xFF7A4A33)
       : (a == Animal.unicornio
           ? const Color(0xFF6C8CD5)
@@ -255,8 +273,8 @@ class _AnimalPainter extends CustomPainter {
       : emo == 'fight'
       ? Offset(23 + 3 * sin(DateTime.now().millisecondsSinceEpoch / 140), 34)
       : (mode == 0
-          ? Offset.lerp(const Offset(22, 56), const Offset(37, 62), Curves.easeOutCubic.transform(min(1.0, put * 1.4)))!
-          : (mode == 2 ? const Offset(40, 73) : const Offset(22, 56)));
+          ? Offset.lerp(stage == 1 ? const Offset(41, 63) : const Offset(22, 56), const Offset(37, 62), Curves.easeOutCubic.transform(min(1.0, put * 1.4)))!
+          : (mode == 2 ? const Offset(40, 73) : (stage == 1 ? const Offset(41, 63) : const Offset(22, 56))));
 
   // mano a una distancia corta del hombro (brazo de tamaño real)
   Offset get _hand {
@@ -470,7 +488,8 @@ class _AnimalPainter extends CustomPainter {
     _clothes(c);
     _skirts(c);
     _sleeves(c);
-    if (stage == 1) _diaper(c); // pequeño: pañal
+    if (stage == 2 && mode != 2) _teenGear(c); // adolescente: chaleco, bandana y tatuajes
+    if (stage == 3 && mode != 2) _adultGear(c); // adulto: abogado, pintor, maga o atleta
     if (mode == 2) _pillow(c);
     if (mode == 0 && clap < 0) {
       c.save();
@@ -478,7 +497,7 @@ class _AnimalPainter extends CustomPainter {
       _book(c);
       c.restore();
     }
-    if (stage == 1 && mode != 0 && mode != 2) _bottle(c); // pequeño: biberón (lo sujeta la zarpa derecha)
+    if (stage == 1 && mode != 0 && mode != 2) _starProp(c); // bebé: sujeta una estrella sonriente con las dos patitas
     _paws(c);
     _claps(c);
     _accessories(c, neck: true);
@@ -542,9 +561,9 @@ class _AnimalPainter extends CustomPainter {
             ..quadraticBezierTo(44, 3, 51, 4)
             ..quadraticBezierTo(48, 7, 53, 11),
           _l(p.line, 1.6));
-      _pacifier(c);
+      _babyDeco(c);
     } else if (stage == 2) {
-      _cap(c);
+      _teenDeco(c);
     } else if (stage == 3) {
       if (emo != 'focus' && emo != 'fight' && emo != 'sad') {
         _both(c, () => c.drawPath(
@@ -553,26 +572,427 @@ class _AnimalPainter extends CustomPainter {
               ..quadraticBezierTo(38.5, 22.5, 44, 26),
             _l(p.line, 1.8)));
       }
-      switch (a) {
-        case Animal.tigre:
-          for (final dx in [-1.0, 1.0]) {
-            c.drawPath(
-                Path()
-                  ..moveTo(50 + dx * 3.4, 51)
-                  ..lineTo(50 + dx * 1.6, 51)
-                  ..lineTo(50 + dx * 2.5, 54.4)
-                  ..close(),
-                _f(Colors.white));
-          }
-          break;
-        case Animal.unicornio:
-        case Animal.cocodrilo:
-          c.drawPath(_starP(const Offset(25, 12), 3.4), _f(const Color(0xFFFFD84D)));
-          c.drawPath(_starP(const Offset(76, 16), 2.8), _f(const Color(0xFFFFD84D)));
-          break;
-        case Animal.cerdo:
-          break;
+      _adultDeco(c);
+    }
+  }
+
+  // ---------------- adulto (según las imágenes de referencia) ----------------
+  void _sleeve(Canvas c, Color col, double w) {
+    final end = Offset.lerp(const Offset(34, 58), _hand, 0.86)!;
+    _both(c, () {
+      c.drawLine(const Offset(34, 58), end, _l(const Color(0x33000000), w + 2));
+      c.drawLine(const Offset(34, 58), end, _l(col, w));
+    });
+  }
+
+  Path _jacket() => Path()
+    ..moveTo(29, 57)
+    ..quadraticBezierTo(33, 51, 41, 51)
+    ..lineTo(48, 66)
+    ..lineTo(47.5, 88)
+    ..quadraticBezierTo(37, 90, 31, 86)
+    ..quadraticBezierTo(28, 72, 29, 57)
+    ..close();
+
+  void _adultGear(Canvas c) {
+    switch (a) {
+      case Animal.tigre:
+        _lawyer(c);
+        break;
+      case Animal.cocodrilo:
+        _painter(c);
+        break;
+      case Animal.cerdo:
+        _wizard(c);
+        break;
+      case Animal.unicornio:
+        _athlete(c);
+        break;
+    }
+  }
+
+  // tigre abogado: traje oscuro, corbata lila con estrellas y maletín
+  void _lawyer(Canvas c) {
+    const suit = Color(0xFF3A3640);
+    _sleeve(c, suit, 10.5);
+    c.drawRect(const Rect.fromLTRB(46, 53, 54, 88), _f(const Color(0xFFE3DAF5)));
+    final jk = _jacket();
+    _both(c, () {
+      c.drawPath(jk, _f(suit));
+      c.drawPath(jk, _l(const Color(0xFF22202A), 1));
+      c.drawLine(const Offset(41, 51), const Offset(48, 66), _l(const Color(0xFF5A5565), 1.2));
+    });
+    final tie = Path()
+      ..moveTo(48.4, 55)
+      ..lineTo(51.6, 55)
+      ..lineTo(52.4, 58)
+      ..lineTo(51, 76)
+      ..lineTo(50, 78)
+      ..lineTo(49, 76)
+      ..lineTo(47.6, 58)
+      ..close();
+    c.drawPath(tie, _f(const Color(0xFF6C5BB5)));
+    for (final y in [60.0, 65.0, 70.0]) {
+      c.drawCircle(Offset(50, y), 0.7, _f(const Color(0xFFFFE27A)));
+    }
+    c.drawPath(_starP(const Offset(35, 61), 1.9), _f(const Color(0xFFFFD84D)));
+    c.drawPath(_starP(const Offset(33, 66), 1.6), _f(const Color(0xFFFFD84D)));
+    c.drawCircle(const Offset(63, 60), 1.9, _f(Colors.white));
+    c.drawRect(const Rect.fromLTRB(59, 66, 65, 69), _f(const Color(0xFFE3DAF5)));
+    _both(c, () {
+      c.drawOval(Rect.fromCenter(center: const Offset(38, 91.5), width: 19, height: 9), _f(const Color(0xFF1F1D26)));
+      c.drawLine(const Offset(33, 89.5), const Offset(40, 89), _l(const Color(0x55FFFFFF), 1));
+    });
+    final hl = _hand;
+    final bc = Rect.fromCenter(center: Offset(hl.dx - 1, hl.dy + 15), width: 18, height: 13);
+    c.drawLine(Offset(hl.dx - 1, hl.dy + 2), Offset(hl.dx - 1, bc.top), _l(const Color(0xFF4E2E24), 1.6));
+    final rr = RRect.fromRectAndRadius(bc, const Radius.circular(2.4));
+    c.drawRRect(rr, _f(const Color(0xFF7B4A3A)));
+    c.drawRRect(rr, _l(const Color(0xFF4E2E24), 1));
+    c.drawRect(Rect.fromCenter(center: Offset(bc.center.dx, bc.top + 3), width: 3, height: 2.4),
+        _f(const Color(0xFFE8B23A)));
+  }
+
+  // dragón pintor: chaqueta salpicada, bandana, paleta, pincel y bolso
+  void _painter(Canvas c) {
+    const lil = Color(0xFFB9A3E3);
+    _sleeve(c, lil, 10.5);
+    c.drawRect(const Rect.fromLTRB(46, 53, 54, 88), _f(Colors.white));
+    for (double y = 57; y < 88; y += 5) {
+      c.drawLine(Offset(46, y), Offset(54, y), _l(lil, 1.6));
+    }
+    final jk = _jacket();
+    _both(c, () {
+      c.drawPath(jk, _f(lil));
+      c.drawPath(jk, _l(const Color(0xFF8E7CC3), 1));
+    });
+    const dots = [Offset(34, 64), Offset(38, 74), Offset(60, 80), Offset(56, 68), Offset(33, 81), Offset(62, 64)];
+    const cols = [0xFFF6A9C8, 0xFF8ED1F2, 0xFFFFE27A, 0xFFA9E3CA, 0xFFF6A9C8, 0xFF8ED1F2];
+    for (int i = 0; i < dots.length; i++) {
+      c.drawCircle(dots[i], 1.4, _f(Color(cols[i])));
+    }
+    c.drawCircle(const Offset(61, 60), 1.9, _f(Colors.white));
+    final bd = Path()
+      ..moveTo(37, 54)
+      ..quadraticBezierTo(50, 61, 63, 54)
+      ..lineTo(50, 71)
+      ..close();
+    c.drawPath(bd, _f(lil));
+    c.drawPath(bd, _l(const Color(0xFF8E7CC3), 0.9));
+    for (final o in const [Offset(44, 58), Offset(56, 58), Offset(50, 64)]) {
+      c.drawPath(_starP(o, 1.5), _f(const Color(0xFFFFF1A8)));
+    }
+    c.drawLine(const Offset(40, 53), const Offset(66, 82), _l(const Color(0xFF8A5A3A), 1.8));
+    final bag = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: const Offset(67, 84), width: 13, height: 10), const Radius.circular(2));
+    c.drawRRect(bag, _f(const Color(0xFFA06A48)));
+    c.drawRRect(bag, _l(const Color(0xFF6E4630), 1));
+    final hl = _hand;
+    final pal = Rect.fromCenter(center: Offset(hl.dx - 2, hl.dy + 10), width: 18, height: 12);
+    c.drawOval(pal, _f(const Color(0xFFE8C9A0)));
+    c.drawOval(pal, _l(const Color(0xFF9A7B52), 1));
+    const bl = [Offset(-6, -2), Offset(-2, -4), Offset(2, -1), Offset(-4, 2)];
+    const bc = [0xFFF6A9C8, 0xFF8ED1F2, 0xFFFFE27A, 0xFFA9E3CA];
+    for (int i = 0; i < bl.length; i++) {
+      c.drawCircle(pal.center + bl[i], 1.8, _f(Color(bc[i])));
+    }
+    final rx = 100 - hl.dx;
+    c.drawLine(Offset(rx + 1, hl.dy + 1), Offset(rx + 9, hl.dy - 20), _l(const Color(0xFF8A5A3A), 1.6));
+    c.drawLine(Offset(rx + 9, hl.dy - 20), Offset(rx + 10.4, hl.dy - 24), _l(const Color(0xFFF6A9C8), 2.8));
+  }
+
+  // cerdita maga: vestido lila, capa estrellada y varita
+  void _wizard(Canvas c) {
+    const cape = Color(0xFF6A5BB0), gold = Color(0xFFE8B23A), ruf = Color(0xFFF3B6D4);
+    final dress = Path()
+      ..moveTo(33, 70)
+      ..lineTo(67, 70)
+      ..lineTo(73, 91)
+      ..lineTo(27, 91)
+      ..close();
+    c.drawPath(dress, _f(const Color(0xFFC9B6EA)));
+    c.drawPath(dress, _l(const Color(0xFF9C86CC), 0.9));
+    for (double x = 30; x <= 70; x += 6.7) {
+      c.drawCircle(Offset(x, 91), 3.2, _f(ruf));
+    }
+    _sleeve(c, cape, 12.5);
+    final end = Offset.lerp(const Offset(34, 58), _hand, 0.86)!;
+    _both(c, () => c.drawCircle(end, 4.6, _f(ruf)));
+    final cp = Path()
+      ..moveTo(29, 57)
+      ..quadraticBezierTo(33, 51, 41, 51)
+      ..lineTo(48, 64)
+      ..lineTo(47, 88)
+      ..quadraticBezierTo(34, 92, 24, 88)
+      ..quadraticBezierTo(25, 70, 29, 57)
+      ..close();
+    _both(c, () {
+      c.drawPath(cp, _f(cape));
+      c.drawPath(cp, _l(gold, 1.3));
+      c.drawPath(_starP(const Offset(36, 66), 1.8), _f(const Color(0xFFFFE27A)));
+      c.drawPath(_starP(const Offset(31, 78), 1.6), _f(const Color(0xFFFFE27A)));
+      c.drawCircle(const Offset(40, 76), 2.2, _f(const Color(0xFFFFE27A)));
+      c.drawCircle(const Offset(41, 75.4), 2.0, _f(cape));
+    });
+    c.drawCircle(const Offset(50, 56), 2.4, _l(gold, 1.3));
+    final hl = _hand;
+    c.drawLine(Offset(hl.dx + 1, hl.dy + 5), Offset(hl.dx - 9, hl.dy - 27), _l(const Color(0xFF8A6A4A), 1.8));
+    final tip = Offset(hl.dx - 9.6, hl.dy - 30);
+    c.drawPath(_starP(tip, 4.6), _f(const Color(0xFFEBDDFF)));
+    c.drawPath(_starP(tip, 4.6), _l(gold, 0.9));
+    c.drawPath(_starP(Offset(tip.dx - 7, tip.dy + 6), 1.6), _f(const Color(0xFFFFE27A)));
+    c.drawPath(_starP(Offset(tip.dx + 6, tip.dy - 5), 1.4), _f(const Color(0xFFFFE27A)));
+  }
+
+  // unicornio atleta: camiseta con dorsal 77, medalla, pantalón corto, muñequeras y zapatillas con alas
+  void _athlete(Canvas c) {
+    const pur = Color(0xFF8E6BD0), gold = Color(0xFFE8B23A);
+    final tank = Path()
+      ..moveTo(36, 53)
+      ..lineTo(44, 53)
+      ..quadraticBezierTo(50, 60, 56, 53)
+      ..lineTo(64, 53)
+      ..lineTo(67, 70)
+      ..lineTo(66, 84)
+      ..lineTo(34, 84)
+      ..lineTo(33, 70)
+      ..close();
+    c.drawPath(tank, _f(pur));
+    c.drawPath(tank, _l(const Color(0xFF6A4CAF), 1));
+    c.drawLine(const Offset(36, 56), const Offset(34, 82), _l(gold, 1.2));
+    c.drawLine(const Offset(64, 56), const Offset(66, 82), _l(gold, 1.2));
+    c.drawRect(const Rect.fromLTRB(43, 64, 57, 76), _f(Colors.white));
+    c.drawRect(const Rect.fromLTRB(43, 64, 57, 66.4), _f(const Color(0xFFF6A9C8)));
+    for (final dx in [46.5, 51.5]) {
+      final seven = Path()
+        ..moveTo(dx, 68.4)
+        ..lineTo(dx + 3.6, 68.4)
+        ..lineTo(dx + 1, 74.6);
+      c.drawPath(seven, _l(const Color(0xFF6A4CAF), 1.1));
+    }
+    final sh = Path()
+      ..moveTo(33, 82)
+      ..lineTo(67, 82)
+      ..lineTo(70, 92)
+      ..lineTo(52, 92)
+      ..lineTo(50, 86)
+      ..lineTo(48, 92)
+      ..lineTo(30, 92)
+      ..close();
+    c.drawPath(sh, _f(const Color(0xFF7A5BC4)));
+    c.drawPath(sh, _l(const Color(0xFF5B3FA3), 1));
+    c.drawLine(const Offset(34, 83), const Offset(31.5, 91), _l(gold, 1.2));
+    c.drawLine(const Offset(66, 83), const Offset(68.5, 91), _l(gold, 1.2));
+    const rib = [0xFFF6A9C8, 0xFFFFE27A, 0xFFA9E3CA];
+    for (int i = 0; i < 3; i++) {
+      c.drawLine(Offset(43 + i * 1.6, 53), Offset(48.6 + i * 0.5, 70), _l(Color(rib[i]), 1.6));
+      c.drawLine(Offset(57 - i * 1.6, 53), Offset(51.4 - i * 0.5, 70), _l(Color(rib[i]), 1.6));
+    }
+    c.drawCircle(const Offset(50, 72.6), 3.8, _f(gold));
+    c.drawPath(_starP(const Offset(50, 72.6), 2.4), _f(Colors.white));
+    final w = Offset.lerp(const Offset(34, 58), _hand, 0.88)!;
+    _both(c, () {
+      c.drawCircle(w, 3.6, _f(const Color(0xFFF6A9C8)));
+      c.drawCircle(w, 3.6, _l(gold, 1));
+    });
+    _both(c, () {
+      c.drawOval(Rect.fromCenter(center: const Offset(38, 91.5), width: 19, height: 9), _f(const Color(0xFFD9CCF7)));
+      c.drawOval(Rect.fromCenter(center: const Offset(38, 91.5), width: 19, height: 9), _l(const Color(0xFF8E7CC3), 1));
+      c.drawPath(_starP(const Offset(38, 91.5), 2.2), _f(gold));
+      c.drawPath(
+          Path()
+            ..moveTo(29, 89)
+            ..lineTo(24, 85)
+            ..lineTo(28, 92)
+            ..close(),
+          _f(gold));
+    });
+  }
+
+  // accesorios de la cabeza del adulto
+  void _adultDeco(Canvas c) {
+    const gold = Color(0xFFE8B23A);
+    switch (a) {
+      case Animal.tigre:
+        c.drawCircle(const Offset(73.5, 31), 2.2, _l(gold, 1.2));
+        _both(c, () {
+          c.drawLine(const Offset(37, 44), const Offset(26, 42), _l(const Color(0xFF8B6B5A), 0.7));
+          c.drawLine(const Offset(37, 46.5), const Offset(26, 47.5), _l(const Color(0xFF8B6B5A), 0.7));
+        });
+        break;
+      case Animal.cocodrilo:
+        _both(c, () {
+          c.drawCircle(const Offset(39, 31), 8.4, _f(const Color(0x1AFFFFFF)));
+          c.drawCircle(const Offset(39, 31), 8.4, _l(const Color(0xFFD9A441), 1.4));
+          c.drawLine(const Offset(30.6, 30), const Offset(26, 27), _l(const Color(0xFFD9A441), 1.2));
+        });
+        c.drawLine(const Offset(47.4, 30), const Offset(52.6, 30), _l(const Color(0xFFD9A441), 1.4));
+        break;
+      case Animal.cerdo:
+        c.drawCircle(const Offset(73.5, 31), 2.2, _l(gold, 1.2));
+        const hat = Color(0xFF7567B8);
+        final cone = Path()
+          ..moveTo(28, 17)
+          ..lineTo(50, -10)
+          ..quadraticBezierTo(60, -16, 66, -8)
+          ..quadraticBezierTo(62, -9, 60, -4)
+          ..lineTo(72, 17)
+          ..close();
+        c.drawPath(cone, _f(hat));
+        c.drawPath(cone, _l(const Color(0xFF4B3F8A), 1));
+        final brim = Rect.fromCenter(center: const Offset(50, 17), width: 62, height: 10);
+        c.drawOval(brim, _f(hat));
+        c.drawOval(brim, _l(const Color(0xFF4B3F8A), 1));
+        c.drawLine(const Offset(31, 14.5), const Offset(69, 14.5), _l(const Color(0xFF5B4D9E), 3));
+        c.drawPath(_starP(const Offset(46, 4), 2.2), _f(const Color(0xFFFFE27A)));
+        c.drawPath(_starP(const Offset(57, 8), 1.8), _f(const Color(0xFFFFE27A)));
+        c.drawPath(_starP(const Offset(66, -6), 2.4), _f(const Color(0xFFFFE27A)));
+        break;
+      case Animal.unicornio:
+        final hb = Path()
+          ..moveTo(27, 25)
+          ..quadraticBezierTo(50, 12, 73, 25);
+        c.drawPath(hb, _l(const Color(0xFFC9A6F0), 4.5));
+        c.drawPath(hb, _l(gold, 0.9));
+        c.drawPath(_starP(const Offset(65, 19), 2.8), _f(const Color(0xFFFFE27A)));
+        break;
+    }
+  }
+
+  // ---------------- adolescente (según las imágenes de referencia) ----------------
+  void _teenGear(Canvas c) {
+    if (a == Animal.cocodrilo) {
+      for (final o in const [Offset(40, 54.5), Offset(44.5, 57), Offset(50, 58), Offset(55.5, 57), Offset(60, 54.5)]) {
+        c.drawCircle(o, 1.2, _f(const Color(0xFFC9C9D6)));
       }
+    }
+    // chaleco de cuero negro
+    final panel = Path()
+      ..moveTo(30, 58)
+      ..quadraticBezierTo(34, 52, 42, 52)
+      ..lineTo(47, 62)
+      ..lineTo(46, 82)
+      ..quadraticBezierTo(37, 84, 32, 80)
+      ..quadraticBezierTo(29, 68, 30, 58)
+      ..close();
+    _both(c, () {
+      c.drawPath(panel, _f(const Color(0xFF2B2B33)));
+      c.drawPath(panel, _l(const Color(0xFF5A5A68), 1));
+      c.drawLine(const Offset(42, 52), const Offset(47, 62), _l(const Color(0xFF7A7A8A), 1.2));
+    });
+    c.drawLine(const Offset(46.2, 64), const Offset(46.2, 82), _l(const Color(0xFF9A9AAA), 0.8));
+    // parches: calavera, estrella y corazón
+    c.drawCircle(const Offset(58, 71), 3.2, _f(Colors.white));
+    c.drawRect(Rect.fromCenter(center: const Offset(58, 74.2), width: 3.6, height: 2.4), _f(Colors.white));
+    c.drawCircle(const Offset(56.8, 70.8), 0.8, _f(const Color(0xFF2B2B33)));
+    c.drawCircle(const Offset(59.2, 70.8), 0.8, _f(const Color(0xFF2B2B33)));
+    c.drawPath(_starP(const Offset(36, 69), 2.6), _f(const Color(0xFFFFE27A)));
+    c.drawPath(_heartP(const Offset(35, 61), 1.8), _f(const Color(0xFFFF8FB8)));
+    // bandana lila con estrellas
+    final bd = Path()
+      ..moveTo(37, 54)
+      ..quadraticBezierTo(50, 61, 63, 54)
+      ..lineTo(50, 71)
+      ..close();
+    c.drawPath(bd, _f(const Color(0xFFB9A3E3)));
+    c.drawPath(bd, _l(const Color(0xFF8E7CC3), 0.9));
+    for (final o in const [Offset(44, 58), Offset(56, 58), Offset(50, 64), Offset(50, 59.6)]) {
+      c.drawPath(_starP(o, 1.5), _f(const Color(0xFFFFF1A8)));
+    }
+    final kn = Path()
+      ..moveTo(62, 54)
+      ..lineTo(69.5, 50)
+      ..lineTo(68.5, 58.5)
+      ..close();
+    c.drawPath(kn, _f(const Color(0xFFB9A3E3)));
+    c.drawPath(kn, _l(const Color(0xFF8E7CC3), 0.9));
+    // tatuajes en los brazos: estrella, ancla y llama
+    final lm = Offset.lerp(const Offset(34, 58), _hl, 0.5)!;
+    c.drawPath(_starP(lm, 2.2), _l(const Color(0xFF7FB4D9), 0.9));
+    final rm = Offset(100 - lm.dx, lm.dy);
+    final ink2 = _l(const Color(0xFF5B8FBF), 0.9);
+    c.drawLine(rm.translate(0, -2.4), rm.translate(0, 2.4), ink2);
+    c.drawLine(rm.translate(-1.6, -1.2), rm.translate(1.6, -1.2), ink2);
+    c.drawArc(Rect.fromCenter(center: rm.translate(0, 1.2), width: 4.4, height: 3.6), 0.2, pi - 0.4, false, ink2);
+    c.drawPath(
+        Path()
+          ..moveTo(rm.dx + 2.6, rm.dy + 5.6)
+          ..quadraticBezierTo(rm.dx + 0.6, rm.dy + 3.6, rm.dx + 2.2, rm.dy + 1.8)
+          ..quadraticBezierTo(rm.dx + 2.4, rm.dy + 3.4, rm.dx + 3.8, rm.dy + 3.6)
+          ..quadraticBezierTo(rm.dx + 4.6, rm.dy + 5.2, rm.dx + 2.6, rm.dy + 5.6),
+        _f(const Color(0xFFFF9F43)));
+  }
+
+  void _teenDeco(Canvas c) {
+    c.drawCircle(const Offset(73.5, 31), 2.2, _l(const Color(0xFFE8B23A), 1.2)); // aro dorado
+    if (a == Animal.unicornio) {
+      final h = Rect.fromCenter(center: const Offset(46, -6), width: 22, height: 5); // aureola
+      c.drawOval(h, _l(const Color(0x55FFE27A), 3.2));
+      c.drawOval(h, _l(const Color(0xFFE8B23A), 1));
+    } else if (a == Animal.cocodrilo) {
+      c.drawLine(const Offset(57, 18), const Offset(61, 27), _l(const Color(0xFFE58AA0), 1.5)); // cicatriz
+      c.drawLine(const Offset(58.2, 21), const Offset(60.6, 20), _l(const Color(0xFFE58AA0), 1));
+    }
+  }
+
+  // ---------------- bebé (según las imágenes de referencia) ----------------
+  void _starProp(Canvas c) {
+    final st = _starP(const Offset(50, 63), 8.2);
+    c.drawPath(st, _f(const Color(0xFFFFE27A)));
+    c.drawPath(st, _l(const Color(0xFFE0A93A), 0.9));
+    c.drawCircle(const Offset(46.9, 62.2), 0.9, _f(ink));
+    c.drawCircle(const Offset(53.1, 62.2), 0.9, _f(ink));
+    c.drawArc(Rect.fromCenter(center: const Offset(50, 64.6), width: 3.6, height: 2.6), 0.2, pi - 0.4, false,
+        _l(ink, 0.8));
+    c.drawCircle(const Offset(44.6, 64.4), 1.1, _f(const Color(0x66FF8FAB)));
+    c.drawCircle(const Offset(55.4, 64.4), 1.1, _f(const Color(0x66FF8FAB)));
+  }
+
+  void _babyDeco(Canvas c) {
+    switch (a) {
+      case Animal.cerdo:
+        const fc = Offset(65, 17); // clip de flor en la oreja
+        for (int i = 0; i < 5; i++) {
+          final an = i * 2 * pi / 5 - pi / 2;
+          c.drawCircle(fc + Offset(cos(an), sin(an)) * 2.4, 1.9, _f(const Color(0xFFF7B0D0)));
+        }
+        c.drawCircle(fc, 1.5, _f(const Color(0xFFFFE27A)));
+        c.drawOval(Rect.fromCenter(center: const Offset(60.5, 19.5), width: 4.6, height: 2.2), _f(const Color(0xFF9ED8A0)));
+        c.drawCircle(const Offset(69, 22), 1.8, _f(const Color(0xFFA8D8EA)));
+        c.drawCircle(const Offset(69, 22), 0.6, _f(const Color(0xFFFFE27A)));
+        break;
+      case Animal.tigre:
+        _both(c, () {
+          final t = Path()
+            ..moveTo(26, 38)
+            ..lineTo(21, 40)
+            ..lineTo(25, 42)
+            ..lineTo(21, 45)
+            ..lineTo(26, 46)
+            ..close();
+          c.drawPath(t, _f(const Color(0xFFFFF4E0)));
+          c.drawPath(t, _l(p.line, 0.8));
+          c.drawLine(const Offset(28, 35.5), const Offset(32, 38.5), _l(const Color(0xFF8A7BA8), 1.3));
+          c.drawLine(const Offset(27.5, 40.5), const Offset(32, 42.5), _l(const Color(0xFF8A7BA8), 1.3));
+        });
+        break;
+      case Animal.cocodrilo:
+        c.drawPath(
+            Path()
+              ..moveTo(50, 14)
+              ..quadraticBezierTo(46.5, 19, 50, 22)
+              ..quadraticBezierTo(53.5, 19, 50, 14),
+            _f(const Color(0xFFF6A9B8))); // gema en la frente
+        _both(c, () => c.drawCircle(const Offset(43.5, 20), 1.2, _f(const Color(0x66E58AA0))));
+        break;
+      case Animal.unicornio:
+        c.drawPath(_starP(const Offset(31, 18), 3.8), _f(const Color(0xFFFFD84D))); // clip de estrella y florecita
+        for (int i = 0; i < 4; i++) {
+          final an = i * pi / 2;
+          c.drawCircle(Offset(28, 25) + Offset(cos(an), sin(an)) * 1.7, 1.3, _f(const Color(0xFFF7B0D0)));
+        }
+        c.drawCircle(const Offset(28, 25), 1.0, _f(const Color(0xFFFFE27A)));
+        break;
     }
   }
 
@@ -652,13 +1072,16 @@ class _AnimalPainter extends CustomPainter {
   }
 
   void _skate(Canvas c) {
-    final deck = RRect.fromRectAndRadius(const Rect.fromLTWH(20, 94, 60, 4.2), const Radius.circular(2.1));
-    c.drawRRect(deck, _f(const Color(0xFF26C6DA)));
-    c.drawRRect(deck, _l(const Color(0xFF00838F), 1));
-    c.drawLine(const Offset(26, 96.1), const Offset(74, 96.1), _l(const Color(0x99FFFFFF), 1));
+    final deck = RRect.fromRectAndRadius(const Rect.fromLTWH(14, 93.5, 72, 5.6), const Radius.circular(2.8));
+    c.drawRRect(deck, _g(deck.outerRect, const Color(0xFFD9CCF7), const Color(0xFFB7A5E6)));
+    c.drawRRect(deck, _l(const Color(0xFF8E7CC3), 1));
+    c.drawPath(_starP(const Offset(50, 96.3), 2.8), _f(const Color(0xFFFFE27A)));
+    c.drawLine(const Offset(30, 99.1), const Offset(30, 101), _l(const Color(0xFF9A9AAA), 1.6));
+    c.drawLine(const Offset(70, 99.1), const Offset(70, 101), _l(const Color(0xFF9A9AAA), 1.6));
     for (final x in [30.0, 70.0]) {
-      c.drawCircle(Offset(x, 100), 2.6, _f(const Color(0xFFFFC107)));
-      c.drawCircle(Offset(x, 100), 2.6, _l(const Color(0xFF8D6E00), 0.9));
+      c.drawCircle(Offset(x, 102), 3, _f(const Color(0xFFF6A9C8)));
+      c.drawCircle(Offset(x, 102), 3, _l(const Color(0xFFC77AA0), 0.9));
+      c.drawCircle(Offset(x, 102), 1, _f(const Color(0xFFD9CCF7)));
     }
   }
 
@@ -1152,7 +1575,7 @@ class _AnimalPainter extends CustomPainter {
         c.drawArc(Rect.fromCenter(center: e, width: 11, height: 8), pi, pi, false, _l(ink, 1.8));
       } else if (closed) {
         c.drawArc(Rect.fromCenter(center: e, width: 11, height: 7), 0.15, pi - 0.3, false, _l(ink, 1.6));
-      } else if (a == Animal.unicornio) {
+      } else if (a == Animal.unicornio && stage == 0) {
         c.drawOval(Rect.fromCenter(center: e.translate(0, 0.8), width: 12, height: 14.5), _f(const Color(0xFF2B2140)));
         c.drawCircle(e.translate(-2.2, -2.2), 3.2, _f(Colors.white));
         c.drawCircle(e.translate(2.3, 3.4), 1.6, _f(const Color(0xDDFFFFFF)));
@@ -1171,10 +1594,20 @@ class _AnimalPainter extends CustomPainter {
         c.drawCircle(e.translate(2, 3.2), 1.1, _f(const Color(0xCCFFFFFF)));
         c.drawArc(Rect.fromCenter(center: e, width: 12, height: 13.4), pi * 1.05, pi * 0.9, false,
             _l(const Color(0x55000000), 1.0));
-        if (a == Animal.cerdo || a == Animal.unicornio) {
+        if (a == Animal.cerdo || a == Animal.unicornio || (a == Animal.cocodrilo && (stage == 1 || stage == 2))) {
           c.drawLine(e.translate(-5, -5), e.translate(-7.4, -7), _l(ink, 0.9));
           c.drawLine(e.translate(-4, -6), e.translate(-5.8, -8.4), _l(ink, 0.9));
         }
+      }
+      if ((stage == 2 || (stage == 3 && a == Animal.tigre)) && !closed && (emo == null || emo == 'talk')) {
+        final lid = Path()
+          ..moveTo(e.dx - 6.4, e.dy - 7.4)
+          ..lineTo(e.dx + 6.4, e.dy - 7.4)
+          ..lineTo(e.dx + 6.4, e.dy - 1.4)
+          ..lineTo(e.dx - 6.4, e.dy - 4.6)
+          ..close();
+        c.drawPath(lid, _f(Color.lerp(p.light, p.base, 0.55)!));
+        c.drawLine(Offset(e.dx - 6.4, e.dy - 4.6), Offset(e.dx + 6.4, e.dy - 1.4), _l(ink, 1.6));
       }
       if ((emo == 'focus' || emo == 'fight') && emo != 'happy' && emo != 'sad') {
         c.drawLine(const Offset(33.5, 23.8), const Offset(43.5, 27.4), _l(ink, emo == 'focus' ? 2.6 : 1.8));

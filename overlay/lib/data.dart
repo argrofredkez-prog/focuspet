@@ -162,7 +162,7 @@ const modeNames = ['Estudiar', 'Estudiar', 'Dormir'];
 const modeEmoji = ['📚', '📚', '😴'];
 // Evolución: 0 huevo, 1 pequeño, 2 mediano, 3 grande. XP = minutos de concentración acumulados
 const stageNames = ['Huevo 🥚', 'Pequeño', 'Mediano', 'Grande'];
-const stageScale = [1.0, 0.62, 0.82, 1.0];
+const stageScale = [1.0, 0.7, 0.84, 1.0];
 int stageOf(int xp) => CareCfg.stageOfXp(xp); // etapas por nivel (CONFIG en care_core.dart)
 int stageNow(Animal a) => stageOf(store.xp(a));
 
