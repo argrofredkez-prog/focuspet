@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
 # Crea el proyecto Flutter y copia el código (se ejecuta desde la raíz del repositorio)
 set -e
-# (Sin espejo de Maven: las versiones nuevas de Flutter lo rechazan. Si aparece un error 429 de descargas, basta con volver a lanzar el build.)
+# Repositorios de plugins de Gradle: espejo de Maven Central + portal de plugins + Maven Central (respaldo).
+# Flutter compila su propio plugin con Kotlin 2.3.x y el portal solo no siempre lo tiene.
+mkdir -p ~/.gradle/init.d
+cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+GRADLE
 flutter create --org com.focuspet --project-name focuspet --platforms android app
 cd app
 # firma fija: así la app se actualiza encima sin perder los datos (accesorios, monedas...)
