@@ -39,11 +39,22 @@ class _ShopState extends State<ShopScreen> {
   Widget _buyBtn(Item it) =>
       FilledButton.tonal(onPressed: () => _buy(it), child: Text('🪙 ${it.cost}'));
 
-  Widget _accs() {
+  Widget _accs({bool baby = false}) {
     final worn = store.accIds(a);
-    const order = ['head', 'body', 'neck', 'eyes', 'face', 'back', 'hand', 'feet'];
-    final all = allItems().where((i) => i.kind == 'acc').toList();
+    final order = baby
+        ? ['head', 'neck', 'body', 'diaper', 'face', 'hand', 'feet']
+        : ['head', 'body', 'neck', 'eyes', 'face', 'back', 'hand', 'feet'];
+    final all = allItems().where((i) => i.kind == 'acc' && i.id.startsWith('b_') == baby).toList();
     final rows = <Widget>[];
+    if (baby) {
+      rows.add(Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Text(
+              stageNow(a) == 1
+                  ? 'Ropa y objetos para la etapa bebé 🍼'
+                  : 'Solo se ven mientras tu animal es bebé 🍼',
+              style: const TextStyle(color: Colors.grey))));
+    }
     for (final sl in order) {
       final l = all.where((i) => i.slot == sl).toList();
       if (l.isEmpty) continue;
@@ -145,12 +156,13 @@ class _ShopState extends State<ShopScreen> {
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 18)))));
 
   Widget _shopBody(BuildContext context) => DefaultTabController(
-        length: 3,
+        length: 4,
         child: Scaffold(
           appBar: AppBar(
             title: Text('Tienda 🛒   🪙 ${store.coins}'),
             bottom: const TabBar(isScrollable: true, tabs: [
               Tab(text: 'Complementos'),
+              Tab(text: 'Bebé 🍼'),
               Tab(text: 'Fondos'),
               Tab(text: 'Crear ✏️'),
             ]),
@@ -166,7 +178,7 @@ class _ShopState extends State<ShopScreen> {
                 ),
               ]),
             ),
-            Expanded(child: TabBarView(children: [_accs(), _scenes(), _create()])),
+            Expanded(child: TabBarView(children: [_accs(), _accs(baby: true), _scenes(), _create()])),
           ]),
         ),
       );

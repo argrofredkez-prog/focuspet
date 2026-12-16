@@ -50,7 +50,9 @@ object EndAlarm {
     // 2 vibraciones largas como alarma (se detiene sola)
     fun buzz(ctx: Context) {
         val v = vibrator(ctx) ?: return
+        if (!v.hasVibrator()) return
         val t = longArrayOf(0, 900, 450, 900) // 2 vibraciones largas y se detiene
+        try { v.cancel() } catch (e: Throwable) { }
         var ok = false
         if (Build.VERSION.SDK_INT >= 26) {
             try {
@@ -86,13 +88,16 @@ object EndAlarm {
         val open = PendingIntent.getActivity(ctx, 11, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val b: android.app.Notification.Builder
         if (Build.VERSION.SDK_INT >= 26) {
-            val ch = android.app.NotificationChannel("fin_alarma_v4", "Fin de sesión", android.app.NotificationManager.IMPORTANCE_HIGH)
-            ch.enableVibration(false) // vibra solo buzz(): exactamente 2 largas
+            val ch = android.app.NotificationChannel("fin_alarma_v5", "Fin de sesión", android.app.NotificationManager.IMPORTANCE_HIGH)
+            // la notificación vibra igual que buzz() (mismo patrón): si una falla, la otra suena
+            ch.enableVibration(true)
+            ch.vibrationPattern = longArrayOf(0, 900, 450, 900)
             try { ch.setBypassDnd(true) } catch (e: Exception) { }
             nm.createNotificationChannel(ch)
-            b = android.app.Notification.Builder(ctx, "fin_alarma_v4")
+            b = android.app.Notification.Builder(ctx, "fin_alarma_v5")
         } else {
             b = android.app.Notification.Builder(ctx).setPriority(android.app.Notification.PRIORITY_MAX)
+                .setVibrate(longArrayOf(0, 900, 450, 900))
         }
         b.setSmallIcon(ctx.applicationInfo.icon)
             .setContentTitle(if (mode == 2) "☀️ ¡Buenos días!" else "🎉 ¡Sesión terminada!")

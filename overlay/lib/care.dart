@@ -123,7 +123,6 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
     _t = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => c = Care.of(a));
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showAbsence());
   }
 
   @override
@@ -140,42 +139,7 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       setState(() => c = Care.of(a));
-      _showAbsence();
     }
-  }
-
-  // ---------- resumen de lo ocurrido durante la ausencia ----------
-  void _showAbsence() {
-    if (!mounted) return;
-    final s = c.s;
-    if (s.absenceSeconds < CareCfg.summaryMinSeconds) return;
-    const names = {
-      'hunger': '🍽️ Hambre',
-      'hygiene': '🛁 Higiene',
-      'energy': '⚡ Energía',
-      'health': '❤️ Salud',
-      'happiness': '😊 Felicidad',
-    };
-    final lines = <String>[];
-    names.forEach((k, label) {
-      final d = (s.absence[k] ?? 0).round();
-      if (d != 0) lines.add('$label ${d > 0 ? '+' : '−'}${d.abs()}');
-    });
-    final dirt = (s.absence['dirt'] ?? 0).round();
-    if (dirt > 0) lines.add('🟤 +$dirt manchas');
-    final secs = s.absenceSeconds.round();
-    s.absence.clear();
-    s.absenceSeconds = 0;
-    c.save();
-    if (lines.isEmpty) return;
-    final h = secs ~/ 3600, m = (secs % 3600) ~/ 60;
-    showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-              title: Text('Mientras no estabas (${h > 0 ? '$h h ' : ''}$m min)'),
-              content: Text(lines.join('\n')),
-              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vale'))],
-            ));
   }
 
   void _msg(String t) => ScaffoldMessenger.of(context)

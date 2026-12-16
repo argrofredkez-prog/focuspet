@@ -68,6 +68,16 @@ const catalog = <Item>[
   Item('a_beanie', 'Gorro de lana', '🧶', 35, 'acc', slot: 'head'),
   Item('a_cap', 'Gorra', '🧢', 40, 'acc', slot: 'head'),
   Item('a_santa', 'Gorro navideño', '🎅', 45, 'acc', slot: 'head'),
+  // ropa y objetos de la etapa bebé
+  Item('b_bonnet', 'Gorrito de bebé', '👶', 12, 'acc', slot: 'head'),
+  Item('b_bib', 'Babero', '💧', 10, 'acc', slot: 'neck'),
+  Item('b_onesie', 'Body de bebé', '👕', 14, 'acc', slot: 'body'),
+  Item('b_diaper', 'Pañal', '🩲', 8, 'acc', slot: 'diaper'),
+  Item('b_booties', 'Patucos', '🧦', 10, 'acc', slot: 'feet'),
+  Item('b_pacifier', 'Chupete', '🍼', 6, 'acc', slot: 'face'),
+  Item('b_bottle', 'Biberón', '🍼', 8, 'acc', slot: 'hand'),
+  Item('b_rattle', 'Sonajero', '🔔', 9, 'acc', slot: 'hand'),
+  Item('b_teddy', 'Osito de peluche', '🧸', 16, 'acc', slot: 'hand'),
   Item('a_cowboy', 'Sombrero vaquero', '🤠', 55, 'acc', slot: 'head'),
   Item('a_sunhat', 'Pamela', '👒', 40, 'acc', slot: 'head'),
   Item('a_bunny', 'Orejas de conejo', '🐰', 35, 'acc', slot: 'head'),
@@ -157,6 +167,7 @@ const slotNames = {
   'hand': 'mano',
   'body': 'cuerpo',
   'feet': 'pies',
+  'diaper': 'pañal',
 };
 const modeNames = ['Estudiar', 'Estudiar', 'Dormir'];
 const modeEmoji = ['📚', '📚', '😴'];
