@@ -65,7 +65,7 @@ class PetStats extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = store.growing;
-    if (animal != g) {
+    if (g != null && animal != g) {
       // animal ya adulto: no tiene necesidades; se muestra cómo va el que está creciendo
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 40),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'runner.dart';
+import 'care_core.dart';
 import 'data.dart';
 import 'focus_animal.dart';
 
@@ -34,11 +35,10 @@ class GameScreen extends StatefulWidget {
 class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const _mch = MethodChannel('focuspet/blocker');
   bool musicOn = store.p.getBool('music_on') ?? true;
-  static const packs = [
-    [1, 4],
-    [3, 12],
-    [5, 20]
-  ]; // minutos, monedas (15 s por moneda)
+  // minutos y monedas, a partir de la misma configuración que los demás minijuegos
+  static final packs = [
+    for (final m in CareCfg.playMinutes) [m, (m * 60 / CareCfg.secondsPerCoin).round()]
+  ];
   late final Ticker _ticker = createTicker(_tick);
   Duration _last = Duration.zero;
   final Random rnd = Random();
@@ -381,7 +381,7 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
                   Text('🏆 $best m', style: st),
                 ])
               : Column(children: [
-                  Text('Tienes 🪙 ${store.coins} · cada moneda = 15 s de juego'),
+                  Text('Tienes 🪙 ${store.coins} · cada moneda = ${CareCfg.secondsPerCoin.round()} s de juego'),
                   const SizedBox(height: 8),
                   Wrap(spacing: 8, children: [
                     for (final p in packs)

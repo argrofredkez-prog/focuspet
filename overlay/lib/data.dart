@@ -12,7 +12,7 @@ const kInk = Color(0xFF4A3B5C);
 const emojiOf = {
   Animal.cerdo: '🐷',
   Animal.unicornio: '🦄',
-  Animal.tigre: '🐯',
+  Animal.tigre: '🦁',
   Animal.cocodrilo: '🐲',
 };
 
@@ -52,7 +52,6 @@ const catalog = <Item>[
   Item('a_headphones', 'Auriculares', '🎧', 45, 'acc', slot: 'head'),
   Item('a_hat', 'Sombrero', '🎩', 50, 'acc', slot: 'head'),
   Item('a_crown', 'Corona', '👑', 80, 'acc', slot: 'head'),
-  Item('a_glasses', 'Gafas de sol', '🕶️', 40, 'acc', slot: 'eyes'),
   Item('a_scarf', 'Bufanda', '🧣', 25, 'acc', slot: 'neck'),
   Item('a_bowtie', 'Pajarita', '👔', 35, 'acc', slot: 'neck'),
   Item('a_wizard', 'Sombrero de mago', '🧙', 70, 'acc', slot: 'head'),
@@ -68,12 +67,20 @@ const catalog = <Item>[
   Item('a_beanie', 'Gorro de lana', '🧶', 35, 'acc', slot: 'head'),
   Item('a_cap', 'Gorra', '🧢', 40, 'acc', slot: 'head'),
   Item('a_santa', 'Gorro navideño', '🎅', 45, 'acc', slot: 'head'),
+  // gafas (etapas adolescente y adulta)
+  Item('g_heart', 'Gafas de corazón', '😍', 45, 'acc', slot: 'glasses'),
+  Item('g_star', 'Gafas de estrella', '🤩', 45, 'acc', slot: 'glasses'),
+  Item('g_sun', 'Gafas de sol', '🕶️', 40, 'acc', slot: 'glasses'),
+  Item('g_square', 'Gafas cuadradas', '👓', 35, 'acc', slot: 'glasses'),
+  // objetos exclusivos (según las imágenes del proyecto)
+  Item('a_skates', 'Patines', '🛼', 120, 'acc', slot: 'ride'),
+  Item('a_scooter', 'Patinete', '🛴', 160, 'acc', slot: 'ride'),
+  Item('a_surf', 'Tabla de surf', '🏄', 180, 'acc', slot: 'ride'),
+  Item('a_car', 'Coche descapotable', '🏎️', 320, 'acc', slot: 'ride'),
   // ropa y objetos de la etapa bebé
   Item('b_bonnet', 'Gorrito de bebé', '👶', 12, 'acc', slot: 'head'),
   Item('b_bib', 'Babero', '💧', 10, 'acc', slot: 'neck'),
-  Item('b_onesie', 'Body de bebé', '👕', 14, 'acc', slot: 'body'),
   Item('b_diaper', 'Pañal', '🩲', 8, 'acc', slot: 'diaper'),
-  Item('b_booties', 'Patucos', '🧦', 10, 'acc', slot: 'feet'),
   Item('b_pacifier', 'Chupete', '🍼', 6, 'acc', slot: 'face'),
   Item('b_bottle', 'Biberón', '🍼', 8, 'acc', slot: 'hand'),
   Item('b_rattle', 'Sonajero', '🔔', 9, 'acc', slot: 'hand'),
@@ -83,19 +90,7 @@ const catalog = <Item>[
   Item('a_bunny', 'Orejas de conejo', '🐰', 35, 'acc', slot: 'head'),
   Item('a_graduate', 'Birrete', '🎓', 60, 'acc', slot: 'head'),
   // Botas y zapatos
-  Item('a_rainboots', 'Botas de lluvia', '🥾', 40, 'acc', slot: 'feet'),
-  Item('a_cowboots', 'Botas vaqueras', '👢', 50, 'acc', slot: 'feet'),
-  Item('a_sneakers', 'Zapatillas', '👟', 35, 'acc', slot: 'feet'),
-  Item('a_snowboots', 'Botas de nieve', '⛄', 45, 'acc', slot: 'feet'),
-  Item('a_shoes', 'Zapatos de gala', '👞', 30, 'acc', slot: 'feet'),
   // Ropa
-  Item('a_tshirt', 'Camiseta de rayas', '👕', 40, 'acc', slot: 'body'),
-  Item('a_dress', 'Vestido', '👗', 60, 'acc', slot: 'body'),
-  Item('a_sweater', 'Jersey navideño', '🎄', 55, 'acc', slot: 'body'),
-  Item('a_hoodie', 'Sudadera', '🧥', 50, 'acc', slot: 'body'),
-  Item('a_overalls', 'Peto vaquero', '👖', 55, 'acc', slot: 'body'),
-  Item('a_kimono', 'Kimono', '👘', 70, 'acc', slot: 'body'),
-  Item('a_tux', 'Esmoquin', '🤵', 80, 'acc', slot: 'body'),
   // Diademas y tiaras
   Item('a_hb_star', 'Diadema de estrellas', '⭐', 40, 'acc', slot: 'head'),
   Item('a_hb_heart', 'Diadema de corazones', '💗', 40, 'acc', slot: 'head'),
@@ -111,20 +106,11 @@ const catalog = <Item>[
   Item('a_beret', 'Boina', '🎨', 40, 'acc', slot: 'head'),
   Item('a_bucket', 'Gorro de pescador', '🎣', 40, 'acc', slot: 'head'),
   // Camisetas nuevas
-  Item('a_tee_heart', 'Camiseta corazón', '💖', 45, 'acc', slot: 'body'),
-  Item('a_tee_star', 'Camiseta estrella', '🌟', 45, 'acc', slot: 'body'),
-  Item('a_tee_rainbow', 'Camiseta arcoíris', '🌈', 50, 'acc', slot: 'body'),
-  Item('a_tee_berry', 'Camiseta fresa', '🍓', 50, 'acc', slot: 'body'),
   // Vestidos nuevos
-  Item('a_dress_princess', 'Vestido de princesa', '👸', 85, 'acc', slot: 'body'),
-  Item('a_dress_flower', 'Vestido de flores', '🌻', 65, 'acc', slot: 'body'),
-  Item('a_dress_tutu', 'Tutú de bailarina', '🩰', 75, 'acc', slot: 'body'),
-  Item('a_dress_party', 'Vestido de fiesta', '✨', 80, 'acc', slot: 'body'),
   // Más complementos
   Item('a_necklace', 'Collar de perlas', '📿', 45, 'acc', slot: 'neck'),
   Item('a_neck_heart', 'Collar de corazón', '💖', 40, 'acc', slot: 'neck'),
   Item('a_neck_bell', 'Cascabel', '🔔', 30, 'acc', slot: 'neck'),
-  Item('a_gl_heart', 'Gafas de corazón', '😍', 45, 'acc', slot: 'eyes'),
   Item('a_wand', 'Varita mágica', '🪄', 60, 'acc', slot: 'hand'),
   Item('a_lolli', 'Piruleta gigante', '🍭', 35, 'acc', slot: 'hand'),
   Item('a_butterfly', 'Alas de mariposa', '🦋', 95, 'acc', slot: 'back'),
@@ -168,7 +154,23 @@ const slotNames = {
   'body': 'cuerpo',
   'feet': 'pies',
   'diaper': 'pañal',
+  'ride': 'vehículo',
+  'glasses': 'gafas',
 };
+
+// Atuendo del adulto: colores y estampados personalizables
+const outfitColors = <List<Object>>[
+  ['Negro', 0xFF2E2B35],
+  ['Azul', 0xFF2F4F8F],
+  ['Gris', 0xFF6B6F7B],
+  ['Blanco', 0xFFF2F2F7],
+  ['Morado', 0xFF6A5BB0],
+  ['Verde', 0xFF3E8E6B],
+  ['Rojo', 0xFFB5384B],
+  ['Amarillo', 0xFFE8B23A],
+  ['Rosa', 0xFFF28FB5],
+];
+const outfitPatterns = ['Lisa', 'Estrellas', 'Llamas', 'Rayas', 'Corazones', 'Lunares', 'Lunas'];
 const modeNames = ['Estudiar', 'Estudiar', 'Dormir'];
 const modeEmoji = ['📚', '📚', '😴'];
 // Evolución: 0 huevo, 1 pequeño, 2 mediano, 3 grande. XP = minutos de concentración acumulados
@@ -199,7 +201,7 @@ int dressStage(Animal a) => stageNow(a) < 1 ? 1 : stageNow(a);
 double dressScale(Animal a) => stageScale[stageNow(a) < 1 ? 1 : stageNow(a)]; // la tienda enseña el animal vestido, aunque sea huevo
 double eggProg(Animal a) => (store.xp(a) / CareCfg.hatchXp).clamp(0.0, 1.0).toDouble();
 
-List<Item> allItems() => [...catalog, ...store.customs];
+List<Item> allItems() => [...catalog, ...store.customs.where((i) => i.slot != 'body' && i.slot != 'feet')];
 Item itemById(String id) =>
     allItems().firstWhere((i) => i.id == id, orElse: () => catalog.first);
 
@@ -219,7 +221,7 @@ class Store {
 
   int get coins => p.getInt('coins') ?? 0;
   set coins(int v) {
-    p.setInt('coins', v);
+    p.setInt('coins', v < 0 ? 0 : v); // nunca negativas
   }
 
   bool get strict => p.getBool('strict') ?? true;
@@ -259,7 +261,7 @@ class Store {
 
   int xp(Animal a) => p.getInt('xp_${a.name}') ?? 0;
   void addXp(Animal a, int v) {
-    p.setInt('xp_${a.name}', xp(a) + v);
+    p.setInt('xp_${a.name}', max(0, xp(a) + v)); // la XP nunca baja de 0
   }
 
   // ---------- animales: solo uno crece cada vez (orden aleatorio; el primero es un huevo misterioso) ----------
@@ -300,6 +302,12 @@ class Store {
   /// Animal que recibe la XP de las sesiones.
   Animal get xpAnimal => growing ?? order.last;
 
+  /// Solo el animal que crece tiene necesidades; con los 4 adultos (casa compartida) las tienen todos.
+  bool simulated(Animal a) {
+    final g = growing;
+    return stageNow(a) > 0 && (g == null || g == a);
+  }
+
   bool unlocked(Animal a) {
     final g = growing;
     return g == null || order.indexOf(a) <= order.indexOf(g);
@@ -314,7 +322,9 @@ class Store {
   // Complementos puestos (uno por zona: cabeza, ojos, cuello)
   List<String> accIds(Animal a) {
     final s = p.getString('acc_${a.name}') ?? '';
-    return s.isEmpty ? <String>[] : s.split(',');
+    if (s.isEmpty) return <String>[];
+    final ok = {for (final i in allItems()) i.id}; // los objetos retirados (cuerpo, pies...) ya no se llevan
+    return s.split(',').where(ok.contains).toList();
   }
 
   void setAccIds(Animal a, List<String> l) {

@@ -321,53 +321,6 @@ void _headband(Canvas c, Color b, bool s) {
   }
 }
 
-void _shirt(Canvas c, Color b, bool s) {
-  final bp = _poly([30, 10, 8, 30, 20, 46, 32, 38, 32, 90, 68, 90, 68, 38, 80, 46, 92, 30, 70, 10, 50, 22]);
-  _sh(c, bp, b, s);
-  if (!s) {
-    _dec(c, bp, const Offset(50, 60), 30);
-    _stroke(c, Path()..moveTo(32, 10)..quadraticBezierTo(50, 34, 68, 10), _dk(b), 3.2);
-    _line(c, 10, 33, 22, 49, _dk(b).withAlpha(120), 2);
-    _line(c, 90, 33, 78, 49, _dk(b).withAlpha(120), 2);
-  }
-}
-
-void _hoodie(Canvas c, Color b, bool s) {
-  final bp = _poly([30, 14, 6, 40, 14, 66, 28, 60, 30, 92, 70, 92, 72, 60, 86, 66, 94, 40, 70, 14, 50, 26]);
-  _sh(c, bp, b, s);
-  if (!s) {
-    _dec(c, bp, const Offset(50, 52), 22);
-    _stroke(c, Path()..moveTo(30, 14)..quadraticBezierTo(50, 42, 70, 14), _dk(b), 4.4);
-    _rr(c, 36, 68, 28, 16, 5, _lt(b), false);
-    _line(c, 44, 30, 43, 48, Colors.white, 2);
-    _line(c, 56, 30, 57, 48, Colors.white, 2);
-  }
-}
-
-void _dress(Canvas c, Color b, bool s) {
-  final bp = Path()
-    ..moveTo(34, 8)
-    ..lineTo(66, 8)
-    ..lineTo(62, 38)
-    ..quadraticBezierTo(80, 62, 88, 92)
-    ..quadraticBezierTo(50, 100, 12, 92)
-    ..quadraticBezierTo(20, 62, 38, 38)
-    ..close();
-  _sh(c, bp, b, s);
-  if (!s) {
-    _dec(c, bp, const Offset(50, 68), 26);
-    _rr(c, 36, 36, 28, 7, 3, _dk(b), false);
-    _stroke(c, Path()..moveTo(38, 8)..quadraticBezierTo(50, 24, 62, 8), _lt(b), 3);
-    for (int i = 0; i < 6; i++) {
-      c.drawArc(Rect.fromLTWH(12 + i * 12.6, 88, 12.6, 9), 0, pi, false,
-          Paint()
-            ..color = _dk(b).withAlpha(150)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.4);
-    }
-  }
-}
-
 void _glasses(Canvas c, Color b, bool s) {
   if (s) {
     _ci(c, 27, 50, 22, Colors.black, true);
@@ -480,70 +433,6 @@ void _wand(Canvas c, Color b, bool s) {
   _sh(c, _star(76, 24, 20, 9), s ? Colors.black : const Color(0xFFFFD43B), s);
 }
 
-void _bootShape(Canvas c, Color b, bool s, double x) {
-  final bp = Path()
-    ..moveTo(x - 9, 14)
-    ..lineTo(x + 9, 14)
-    ..lineTo(x + 9, 54)
-    ..quadraticBezierTo(x + 31, 58, x + 31, 78)
-    ..lineTo(x + 31, 90)
-    ..lineTo(x - 11, 90)
-    ..lineTo(x - 11, 72)
-    ..close();
-  _sh(c, bp, b, s);
-  if (!s) {
-    _dec(c, bp, Offset(x, 40), 12);
-    _rr(c, x - 11, 10, 22, 9, 3, _lt(b), false);
-    _rr(c, x - 11, 84, 43, 8, 3, _dk(b), false);
-    for (final y in [28.0, 38.0, 48.0]) {
-      _line(c, x - 4, y, x + 4, y, Colors.white70, 1.6);
-    }
-  }
-}
-
-void _boots(Canvas c, Color b, bool s) {
-  _bootShape(c, b, s, 20);
-  final dd = _deco;
-  _deco = null;
-  c.save();
-  c.translate(100, 0);
-  c.scale(-1, 1);
-  _bootShape(c, b, s, 20);
-  c.restore();
-  _deco = dd;
-}
-
-void _sneakShape(Canvas c, Color b, bool s, double x) {
-  final bp = Path()
-    ..moveTo(x - 10, 40)
-    ..lineTo(x + 8, 40)
-    ..lineTo(x + 10, 58)
-    ..quadraticBezierTo(x + 34, 60, x + 34, 78)
-    ..lineTo(x + 34, 90)
-    ..lineTo(x - 10, 90)
-    ..close();
-  _sh(c, bp, b, s);
-  if (!s) {
-    _dec(c, bp, Offset(x + 6, 66), 11);
-    _rr(c, x - 10, 82, 44, 9, 3, Colors.white, false);
-    for (final y in [47.0, 53.0, 59.0]) {
-      _line(c, x - 3, y, x + 7, y + 1.5, Colors.white, 1.8);
-    }
-  }
-}
-
-void _sneakers(Canvas c, Color b, bool s) {
-  _sneakShape(c, b, s, 16);
-  final dd = _deco;
-  _deco = null;
-  c.save();
-  c.translate(100, 0);
-  c.scale(-1, 1);
-  _sneakShape(c, b, s, 16);
-  c.restore();
-  _deco = dd;
-}
-
 const _tpls = <_Tpl>[
   _Tpl('beanie', 'Gorro', 'acc', 'head', _beanie),
   _Tpl('cap', 'Gorra', 'acc', 'head', _cap),
@@ -551,9 +440,6 @@ const _tpls = <_Tpl>[
   _Tpl('wizard', 'Sombrero de mago', 'acc', 'head', _wizard),
   _Tpl('crown', 'Corona', 'acc', 'head', _crown),
   _Tpl('headband', 'Diadema', 'acc', 'head', _headband),
-  _Tpl('shirt', 'Camiseta', 'acc', 'body', _shirt),
-  _Tpl('hoodie', 'Sudadera', 'acc', 'body', _hoodie),
-  _Tpl('dress', 'Vestido', 'acc', 'body', _dress),
   _Tpl('glasses', 'Gafas', 'acc', 'eyes', _glasses),
   _Tpl('bow', 'Pajarita', 'acc', 'neck', _bow),
   _Tpl('scarf', 'Bufanda', 'acc', 'neck', _scarf),
@@ -562,8 +448,6 @@ const _tpls = <_Tpl>[
   _Tpl('wings', 'Alas', 'acc', 'back', _wings),
   _Tpl('pack', 'Mochila', 'acc', 'back', _pack),
   _Tpl('wand', 'Varita', 'acc', 'hand', _wand),
-  _Tpl('boots', 'Botas', 'acc', 'feet', _boots),
-  _Tpl('sneakers', 'Zapatillas', 'acc', 'feet', _sneakers),
 ];
 
 // ---------- descripción escrita → objeto, color y detalle ----------

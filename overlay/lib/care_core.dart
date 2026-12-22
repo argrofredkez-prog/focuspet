@@ -11,13 +11,6 @@ class CareItem {
       {this.hunger = 0, this.happiness = 0, this.health = 0, this.energy = 0, this.xp = 0, this.minLevel = 1});
 }
 
-class CareHue {
-  final int deg;
-  final String name;
-  final int minLevel, price;
-  const CareHue(this.deg, this.name, this.minLevel, this.price);
-}
-
 class CareReward {
   final int coins, xp;
   final bool capped;
@@ -50,7 +43,12 @@ class CareCfg {
   static const double statMax = 100.0;
   static const double criticalBelow = 20.0; // hambre o higiene < 20 → pierde salud
   static const double dirtStep = 20.0; // cada 20 puntos de higiene perdidos aparece una mancha
-  static const int maxDirt = 5;
+  static const int maxDirt = 5; // máximo de caquitas a la vez (una por posición del suelo)
+  static const double toolRadius = 46.0; // radio de limpieza de la esponja (generoso, con margen)
+  static const double dirtTier2Secs = 3 * 3600.0, dirtTier3Secs = 8 * 3600.0; // tiempo real sin limpiar
+  static const double fliesAfterSecs = 1800.0; // con caquitas más de 30 min aparece una mosca
+  static const int maxFlies = 3;
+  static const double deathAfterSeconds = 72 * 3600.0; // todas las barras a cero más de 72 h: muere
 
   // ---- inicio ----
   static const double startHunger = 80.0, startHygiene = 80.0, startEnergy = 80.0;
@@ -65,13 +63,12 @@ class CareCfg {
 
   // ---- limpieza ----
   static const double scrubHygienePerPx = 0.12;
-  static const double scrubPxPerStain = 120.0;
-  static const int xpPerStain = 2;
+  static const int xpPerStain = 1; // limpiar pesa poco en la progresión
 
   // ---- progresión (nivel = XP acumulada; etapas por nivel) ----
-  static const int xpBase = 40, xpGrowth = 5; // xpNeeded(nivel) = 40 + 5 · nivel
+  static const int xpBase = 50, xpGrowth = 8; // xpNeeded(nivel) = 50 + 8 · nivel
   static const int hatchXp = 30; // el huevo eclosiona con 30 XP
-  static const int juvenileLevel = 5, adultLevel = 15;
+  static const int juvenileLevel = 7, adultLevel = 20;
 
   // ---- estudio: el tiempo de estudio da monedas y XP ----
   static const double minutesPerCoin = 5.0, sleepMinutesPerCoin = 20.0;
@@ -84,13 +81,34 @@ class CareCfg {
   static const double studyXpPerMinute = 0.5, sleepXpFactor = 0.25;
 
   // ---- minijuegos ----
-  static const double pointsPerCoin = 20.0, pointsPerXp = 50.0;
-  static const int minigameDailyCoinCap = 15; // el estudio sigue siendo la fuente principal de monedas
+  static const double pointsPerXp = 50.0;
+  // los minijuegos se pagan con monedas, como el de correr: cada moneda = 15 s de juego
+  static const double secondsPerCoin = 15.0;
+  static const List<int> playMinutes = [1, 3, 5];
   static const double gameHappiness = 15.0, gameEnergy = -10.0;
   static const int fruitLives = 3, fruitPoints = 10;
   static const double fruitSpeed0 = 0.30, fruitSpeedGain = 0.002; // fracción de pantalla por segundo (+ por punto)
   static const double fruitSpawn0 = 0.9, fruitSpawnMin = 0.35, fruitSpawnGain = 0.0025;
   static const double fruitBad0 = 0.15, fruitBadMax = 0.35, fruitBadGain = 0.0017;
+  static const double fruitInvulnerable = 1.0; // tras tocar una bomba no se pierde otra vida durante 1 s
+
+  // Encajar piezas (estilo tetris con base que sube)
+  static const int tetCols = 10, tetRows = 18;
+  static const double tetFall0 = 0.8, tetFallMin = 0.1, tetFallPerLevel = 0.06;
+  static const int tetLinesPerLevel = 5;
+  static const double tetRiseAfter = 20.0, tetRiseEvery = 8.0; // sin hacer líneas: la base sube
+  static const List<int> tetLinePoints = [0, 20, 50, 90, 150];
+  static const int tetPiecePoints = 1;
+  static const double tetSecondsPerPoint = 5.0;
+
+  // Saltar nubes
+  static const double jumpGravity = 1400.0, jumpVelocity = 780.0, jumpPointsPerPx = 0.1;
+  static const double jumpGapMin = 85.0, jumpGapMax = 150.0;
+  static const double jumpCloudSpeedMin = 0.1, jumpCloudSpeedMax = 0.3;
+  static const double jumpWidthMax = 0.28, jumpWidthMin = 0.13, jumpWidthShrink = 0.00004; // las plataformas encogen con la altura
+  static const double jumpMovingBase = 0.15, jumpMovingMax = 0.8, jumpMovingGrowth = 0.0002; // más móviles con la altura
+  static const double jumpFragileProb = 0.18;
+  static const double jumpSpaceHeight = 3500.0; // altura a la que el cielo ya es espacio
 
   // ---- objetos de la tienda (comida y pociones) ----
   static const List<CareItem> items = [
@@ -101,15 +119,6 @@ class CareCfg {
     CareItem('cn_prem', '🍰', 'Tarta', 'food', 20, hunger: 50, happiness: 5, xp: 8, minLevel: 3),
     CareItem('cn_hp', '💊', 'Poción de salud', 'potion', 30, health: 50, xp: 3),
     CareItem('cn_pe', '⚡', 'Poción de energía', 'potion', 24, energy: 40, xp: 3),
-  ];
-
-  // ---- colores del cuerpo (cosméticos) ----
-  static const List<CareHue> hues = [
-    CareHue(0, 'Original', 1, 0),
-    CareHue(50, 'Dorado', 2, 60),
-    CareHue(120, 'Verde', 4, 60),
-    CareHue(200, 'Azul', 7, 60),
-    CareHue(280, 'Violeta', 10, 60),
   ];
 
   static CareItem item(String id) => items.firstWhere((i) => i.id == id);
@@ -157,19 +166,20 @@ class CareCfg {
   static int studyXp(int minutes, {required bool sleep, required bool strict}) =>
       max(1, (minutes * studyXpPerMinute * (sleep ? sleepXpFactor : 1.0) * (strict ? 1.0 : softFactor)).round());
 
-  static CareReward reward(int score, int coinsToday) {
-    final raw = (score / pointsPerCoin).floor();
-    final room = max(0, minigameDailyCoinCap - coinsToday);
-    final coins = min(raw, room);
-    return CareReward(coins, (score / pointsPerXp).floor(), raw > room);
-  }
+  /// Los minijuegos ya no dan monedas (se pagan con ellas): solo XP, felicidad y cansancio.
+  static CareReward reward(int score, int coinsToday) => CareReward(0, (score / pointsPerXp).floor(), false);
 }
 
 // ======================= ESTADO =======================
 class CareState {
   double hunger, hygiene, energy, health, happiness;
   bool lightOn;
-  int dirtLevel;
+  List<int> poops = []; // posiciones del suelo con caquita (0..4)
+  int dirtySince = 0; // desde cuándo hay suciedad (ms; 0 = limpio)
+  double zeroSeconds = 0; // tiempo con todas las barras a cero
+  bool wasSim = false; // el animal tenía necesidades en la última actualización
+  int alerted = 0; // barras a cero ya avisadas (bits) para no repetir el aviso
+  List<String> newZeros = []; // barras que acaban de llegar a 0 (pendientes de avisar)
   int lastUpdatedAt;
   int lastInteractionAt = 0;
   double scrubAcc = 0;
@@ -183,10 +193,29 @@ class CareState {
         energy = CareCfg.startEnergy,
         health = CareCfg.startHealth,
         happiness = CareCfg.startHappiness,
-        lightOn = true,
-        dirtLevel = 0;
+        lightOn = true;
 
   bool get critical => health <= 0;
+  int get dirtLevel => poops.length;
+  bool get isAllZero => hunger <= 0.001 && hygiene <= 0.001 && energy <= 0.001 && health <= 0.001 && happiness <= 0.001;
+  bool get dead => zeroSeconds >= CareCfg.deathAfterSeconds;
+
+  void reset(int nowMs) {
+    hunger = CareCfg.startHunger;
+    hygiene = CareCfg.startHygiene;
+    energy = CareCfg.startEnergy;
+    health = CareCfg.startHealth;
+    happiness = CareCfg.startHappiness;
+    lightOn = true;
+    poops = [];
+    dirtySince = 0;
+    zeroSeconds = 0;
+    alerted = 0;
+    newZeros = [];
+    lastUpdatedAt = nowMs;
+    absence = {};
+    absenceSeconds = 0;
+  }
 
   Map<String, double> snapshot() => {
         'hunger': hunger,
@@ -250,7 +279,19 @@ class CareStore {
       s.health = _n(st['health'], 0, 100, s.health);
       s.happiness = _n(st['happiness'], 0, 100, s.happiness);
       s.lightOn = m['lightOn'] is bool ? m['lightOn'] as bool : true;
-      s.dirtLevel = _n(m['dirtLevel'], 0, CareCfg.maxDirt.toDouble(), 0).round();
+      if (m['poops'] is List) {
+        for (final v in m['poops'] as List) {
+          if (v is int && v >= 0 && v < CareCfg.maxDirt && !s.poops.contains(v)) s.poops.add(v);
+        }
+      } else {
+        final n = _n(m['dirtLevel'], 0, CareCfg.maxDirt.toDouble(), 0).round();
+        s.poops = [for (int i = 0; i < n; i++) i];
+      }
+      s.dirtySince = m['dirtySince'] is num ? (m['dirtySince'] as num).toInt() : 0;
+      if (s.poops.isNotEmpty && s.dirtySince <= 0) s.dirtySince = nowMs;
+      s.zeroSeconds = _n(m['zeroSeconds'], 0, 1e9, 0);
+      s.alerted = m['alerted'] is int ? m['alerted'] as int : 0;
+      s.wasSim = m['wasSim'] == true;
       final t = m['lastUpdatedAt'];
       s.lastUpdatedAt = (t is num && t > 0 && t <= nowMs) ? t.toInt() : nowMs;
       if (m['absence'] is Map) {
@@ -280,6 +321,11 @@ class CareStore {
             },
             'lightOn': s.lightOn,
             'dirtLevel': s.dirtLevel,
+            'poops': s.poops,
+            'dirtySince': s.dirtySince,
+            'zeroSeconds': s.zeroSeconds,
+            'alerted': s.alerted,
+            'wasSim': s.wasSim,
             'lastUpdatedAt': s.lastUpdatedAt,
             'absence': s.absence,
             'absenceSeconds': s.absenceSeconds,
@@ -302,6 +348,7 @@ class SimulationEngine {
     s.lastUpdatedAt = nowMs;
     if (!simulate || dt <= 0) return;
     final offline = dt > CareCfg.offlineThreshold;
+    final raw = dt;
     dt = min(dt, CareCfg.maxOfflineSeconds);
     final before = s.snapshot();
     final step = offline ? CareCfg.offlineStep : CareCfg.fixedDelta;
@@ -310,6 +357,8 @@ class SimulationEngine {
       tick(s, step);
       s._acc -= step;
     }
+    if (raw > dt && s.isAllZero) s.zeroSeconds += raw - dt;
+    checkZeros(s); // la ausencia más larga que el límite también cuenta
     if (dt >= CareCfg.summaryMinSeconds) {
       final after = s.snapshot();
       after.forEach((k, v) => s.absence[k] = (s.absence[k] ?? 0) + (v - before[k]!));
@@ -338,7 +387,12 @@ class SimulationEngine {
     s.health = _cl(s.health);
     s.happiness = _cl(s.happiness);
     final h1 = (s.hygiene / CareCfg.dirtStep).floor();
-    if (h1 < h0) s.dirtLevel = min(CareCfg.maxDirt, s.dirtLevel + (h0 - h1));
+    if (h1 < h0) {
+      for (int i = 0; i < h0 - h1; i++) {
+        spawnPoop(s);
+      }
+    }
+    s.zeroSeconds = s.isAllZero ? s.zeroSeconds + step : 0;
   }
 
   /// Aplica un objeto (comida o poción); devuelve el XP ganado.
@@ -358,19 +412,88 @@ class SimulationEngine {
     return CareCfg.petXp;
   }
 
-  /// Frotar con la esponja; devuelve el XP ganado.
-  static int scrub(CareState s, double dist, {required bool onCreature, required bool onStain}) {
-    var xp = 0;
-    if (onCreature) s.hygiene = _cl(s.hygiene + dist * CareCfg.scrubHygienePerPx);
-    if (onStain && s.dirtLevel > 0) {
-      s.scrubAcc += dist;
-      if (s.scrubAcc >= CareCfg.scrubPxPerStain) {
-        s.scrubAcc = 0;
-        s.dirtLevel -= 1;
-        xp += CareCfg.xpPerStain;
+  static const statKeys = ['hunger', 'hygiene', 'energy', 'health', 'happiness'];
+
+  /// Marca las barras que acaban de llegar a 0 (solo se avisa una vez por caída a 0).
+  static void checkZeros(CareState s) {
+    final v = [s.hunger, s.hygiene, s.energy, s.health, s.happiness];
+    for (int i = 0; i < 5; i++) {
+      final bit = 1 << i;
+      if (v[i] <= 0.001) {
+        if (s.alerted & bit == 0) {
+          s.alerted |= bit;
+          s.newZeros.add(statKeys[i]);
+        }
+      } else if (s.alerted & bit != 0) {
+        s.alerted &= ~bit;
       }
     }
-    return xp;
+  }
+
+  /// Segundos reales que faltan para que cada barra llegue a 0 con el estado actual (solo las que bajan).
+  static Map<String, double> zeroEta(CareState s) {
+    final k = CareCfg.timeScale;
+    final m = <String, double>{};
+    final hr = (s.lightOn ? -CareCfg.awakeHunger : -CareCfg.sleepHunger) * k;
+    if (s.hunger > 0) m['hunger'] = s.hunger / hr;
+    if (s.lightOn) {
+      if (s.hygiene > 0) m['hygiene'] = s.hygiene / (-CareCfg.awakeHygiene * k);
+      if (s.energy > 0) m['energy'] = s.energy / (-CareCfg.awakeEnergy * k);
+    }
+    if (s.happiness > 0) m['happiness'] = s.happiness / (-CareCfg.happinessDecay * k);
+    if (s.health > 0) {
+      final tH = s.hunger < CareCfg.criticalBelow ? 0.0 : (s.hunger - CareCfg.criticalBelow) / hr;
+      final tG = s.hygiene < CareCfg.criticalBelow
+          ? 0.0
+          : (s.lightOn ? (s.hygiene - CareCfg.criticalBelow) / (-CareCfg.awakeHygiene * k) : 1e12);
+      m['health'] = min(tH, tG) + s.health / (-CareCfg.healthLoss * k);
+    }
+    return m;
+  }
+
+  static final Random _rnd = Random();
+
+  /// Aparece una caquita en una posición libre del suelo.
+  static void spawnPoop(CareState s) {
+    final free = [for (int i = 0; i < CareCfg.maxDirt; i++) if (!s.poops.contains(i)) i];
+    if (free.isEmpty) return;
+    s.poops.add(free[_rnd.nextInt(free.length)]);
+    if (s.dirtySince <= 0) s.dirtySince = s.lastUpdatedAt;
+  }
+
+  /// Limpia una caquita (idempotente: si ya no está no hace nada). Devuelve el XP ganado.
+  static int cleanPoop(CareState s, int slot) {
+    if (!s.poops.remove(slot)) return 0;
+    if (s.poops.isEmpty) s.dirtySince = 0;
+    return CareCfg.xpPerStain;
+  }
+
+  /// Frotar al animal con la esponja sube la higiene.
+  static void rub(CareState s, double dist) => s.hygiene = _cl(s.hygiene + dist * CareCfg.scrubHygienePerPx);
+
+  /// La higiene nunca queda por debajo de lo que indican las caquitas que faltan por limpiar.
+  static void syncHygiene(CareState s) => s.hygiene = _cl(max(s.hygiene, CareCfg.statMax - s.poops.length * CareCfg.dirtStep));
+
+  /// Nivel de suciedad 0..3 según caquitas y tiempo real sin limpiar.
+  static int dirtTier(CareState s, int nowMs) {
+    if (s.poops.isEmpty) return 0;
+    final secs = (nowMs - s.dirtySince) / 1000.0;
+    var t = s.poops.length >= 4 ? 3 : (s.poops.length >= 2 ? 2 : 1);
+    if (secs >= CareCfg.dirtTier3Secs) {
+      t = 3;
+    } else if (secs >= CareCfg.dirtTier2Secs) {
+      t = max(t, 2);
+    }
+    return t;
+  }
+
+  /// Moscas activas (tope en CONFIG).
+  static int flies(CareState s, int nowMs) {
+    if (s.poops.isEmpty) return 0;
+    final t = dirtTier(s, nowMs);
+    final secs = (nowMs - s.dirtySince) / 1000.0;
+    final n = t >= 3 ? 3 : (t == 2 ? 2 : (secs >= CareCfg.fliesAfterSecs ? 1 : 0));
+    return min(n, CareCfg.maxFlies);
   }
 
   /// Motivo por el que no se puede jugar (null si se puede).

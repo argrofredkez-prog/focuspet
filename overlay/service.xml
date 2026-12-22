@@ -13,6 +13,7 @@
         <receiver android:name=".BedtimeReceiver" android:exported="false" />
         <receiver android:name=".EndReceiver" android:exported="false" />
         <receiver android:name=".PetReminderReceiver" android:exported="false" />
+        <receiver android:name=".CareAlertReceiver" android:exported="false" />
         <service
             android:name=".SessionService"
             android:exported="false"

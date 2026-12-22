@@ -35,7 +35,7 @@ const petPalette = [
 const animalLabels = {
   Animal.cerdo: 'Cerdito 🐷',
   Animal.unicornio: 'Unicornio 🦄',
-  Animal.tigre: 'Tigre 🐯',
+  Animal.tigre: 'León 🦁', // clave interna: tigre (no se cambia para no perder los datos guardados)
   Animal.cocodrilo: 'Dragón 🐲',
 };
 // frases por defecto (si no eliges ninguna)

@@ -140,6 +140,10 @@ class MainActivity : FlutterActivity() {
                         } catch (e: Exception) { }
                         result.success(null)
                     }
+                    "scheduleCareAlerts" -> {
+                        try { CareAlert.schedule(applicationContext, call.arguments as String) } catch (e: Throwable) { }
+                        result.success(null)
+                    }
                     "cancelEnd" -> {
                         EndAlarm.cancel(applicationContext)
                         result.success(null)

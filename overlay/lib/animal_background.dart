@@ -344,7 +344,7 @@ class _BgPainter extends CustomPainter {
     }
   }
 
-  // ---------- 🐯 Selva con río y montañas ----------
+  // ---------- 🦁 Selva con río y montañas (entorno del león) ----------
   void _jungle(Canvas c, Size s) {
     final w = s.width, h = s.height;
     _clouds(c, s, 2, 210);

@@ -39,11 +39,48 @@ class _ShopState extends State<ShopScreen> {
   Widget _buyBtn(Item it) =>
       FilledButton.tonal(onPressed: () => _buy(it), child: Text('🪙 ${it.cost}'));
 
+  // color y estampado del atuendo del adulto
+  Widget _outfit() {
+    final col = store.p.getInt('ocol_${a.name}');
+    final pat = store.p.getInt('opat_${a.name}') ?? 0;
+    return ListView(padding: const EdgeInsets.all(14), children: [
+      Text(stageNow(a) == 3 ? 'Atuendo de tu animal adulto' : 'Se verá cuando tu animal sea adulto',
+          style: const TextStyle(color: Colors.grey)),
+      const SizedBox(height: 10),
+      const Text('Color', style: TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 10, runSpacing: 10, children: [
+        GestureDetector(
+            onTap: () => setState(() => store.p.remove('ocol_${a.name}')),
+            child: CircleAvatar(
+                radius: 18,
+                backgroundColor: Colors.white,
+                child: Text(col == null ? '✓' : '↺', style: const TextStyle(color: Colors.black87)))),
+        for (final o in outfitColors)
+          GestureDetector(
+              onTap: () => setState(() => store.p.setInt('ocol_${a.name}', o[1] as int)),
+              child: CircleAvatar(
+                  radius: 18,
+                  backgroundColor: Color(o[1] as int),
+                  child: col == (o[1] as int) ? const Text('✓', style: TextStyle(color: Colors.grey)) : null)),
+      ]),
+      const SizedBox(height: 16),
+      const Text('Estampado', style: TextStyle(fontWeight: FontWeight.w800)),
+      Wrap(spacing: 8, children: [
+        for (int i = 0; i < outfitPatterns.length; i++)
+          ChoiceChip(
+              label: Text(outfitPatterns[i]),
+              selected: pat == i,
+              onSelected: (_) => setState(() => store.p.setInt('opat_${a.name}', i))),
+      ]),
+    ]);
+  }
+
   Widget _accs({bool baby = false}) {
     final worn = store.accIds(a);
     final order = baby
-        ? ['head', 'neck', 'body', 'diaper', 'face', 'hand', 'feet']
-        : ['head', 'body', 'neck', 'eyes', 'face', 'back', 'hand', 'feet'];
+        ? ['head', 'neck', 'diaper', 'face', 'hand']
+        : ['head', 'neck', 'glasses', 'eyes', 'face', 'back', 'hand', 'ride'];
     final all = allItems().where((i) => i.kind == 'acc' && i.id.startsWith('b_') == baby).toList();
     final rows = <Widget>[];
     if (baby) {
@@ -156,13 +193,14 @@ class _ShopState extends State<ShopScreen> {
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 18)))));
 
   Widget _shopBody(BuildContext context) => DefaultTabController(
-        length: 4,
+        length: 5,
         child: Scaffold(
           appBar: AppBar(
             title: Text('Tienda 🛒   🪙 ${store.coins}'),
             bottom: const TabBar(isScrollable: true, tabs: [
               Tab(text: 'Complementos'),
               Tab(text: 'Bebé 🍼'),
+              Tab(text: 'Atuendo 👔'),
               Tab(text: 'Fondos'),
               Tab(text: 'Crear ✏️'),
             ]),
@@ -178,7 +216,7 @@ class _ShopState extends State<ShopScreen> {
                 ),
               ]),
             ),
-            Expanded(child: TabBarView(children: [_accs(), _accs(baby: true), _scenes(), _create()])),
+            Expanded(child: TabBarView(children: [_accs(), _accs(baby: true), _outfit(), _scenes(), _create()])),
           ]),
         ),
       );

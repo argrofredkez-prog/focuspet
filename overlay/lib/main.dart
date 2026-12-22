@@ -135,6 +135,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeState extends State<HomeScreen> {
+  bool _deathShown = false, _alertShown = false;
   Animal animal = store.pickable(store.p.getInt('animal'));
   int mode = (DateTime.now().hour >= 22 || DateTime.now().hour < 6) ? 2 : 0;
   late double minutes = mode == 2 ? 480.0 : 25.0;
@@ -255,28 +256,6 @@ class _HomeState extends State<HomeScreen> {
     );
   }
 
-  void _stats() {
-    showDialog(
-        context: context,
-        builder: (_) => AlertDialog(
-              title: const Text('Mi día 📊'),
-              content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final i in const [0, 2])
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                            '${modeEmoji[i]} ${modeNames[i]}: hoy ${_dur(store.minsToday(i))} · total ${_dur(store.minsTotal(i))}'),
-                      ),
-                  ]),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))
-              ],
-            ));
-  }
-
   Future<void> _go(Widget w) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     if (mounted) setState(() {});
@@ -378,6 +357,32 @@ class _HomeState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    for (final x in Animal.values) {
+      if (store.simulated(x)) Care.of(x); // pone al día a los animales con necesidades (también la ausencia) y detecta si murieron
+    }
+    syncCareAlerts();
+    final al = takeCareAlerts();
+    if (al.isNotEmpty && !_alertShown) {
+      _alertShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showCareAlert(context, al).then((_) => _alertShown = false);
+      });
+    }
+    final dn = store.p.getString('death_notice');
+    if (dn != null && !_deathShown) {
+      _deathShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        store.p.remove('death_notice');
+        if (!mounted) return;
+        showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                  title: const Text('💀 Tu animal ha muerto'),
+                  content: Text('Tu $dn pasó más de 72 horas sin cuidados. Ha aparecido un nuevo huevo misterioso.'),
+                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vale'))],
+                )).then((_) => _deathShown = false);
+      });
+    }
     final scene = effScene(animal);
     final ink = inkFor(animal, scene);
     Widget icon(String e, VoidCallback f) => IconButton(
@@ -400,8 +405,7 @@ class _HomeState extends State<HomeScreen> {
                 icon('🏠', () {
                   final g = store.growing;
                   if (g == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('🏆 ¡Tus 4 animales son adultos! Ya no necesitan cuidados')));
+                    _go(CareScreen(animal: animal, shared: true)); // casa compartida de los 4 adultos
                   } else {
                     _go(CareScreen(animal: g));
                   }
@@ -888,7 +892,6 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
   late final List<String> phrases = List<String>.from(widget.phrases);
   final List<MapEntry<int, String>> chat = [];
   final Random _rnd = Random();
-  int _n = 0;
   DateTime? pauseStart;
   int pausesUsed = 0;
   Timer? _t;

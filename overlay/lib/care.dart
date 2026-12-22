@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'animal_background.dart';
 import 'care_core.dart';
 import 'data.dart';
 import 'focus_animal.dart';
 import 'game.dart';
+import 'minigames.dart';
+import 'pets.dart';
 import 'shop.dart';
+import 'sprites.dart';
+import 'widgets.dart';
 
 // ======================= ALMACENAMIENTO SEGURO (con respaldo en memoria) =======================
 class _PrefsIo implements CareStorage {
@@ -45,6 +51,8 @@ class Care {
 
   static final Map<Animal, Care> _m = {};
 
+  static Care peek(Animal a) => _m.putIfAbsent(a, () => Care._(a));
+
   static Care of(Animal a) {
     final c = _m.putIfAbsent(a, () => Care._(a));
     c.sync();
@@ -54,31 +62,83 @@ class Care {
   void sync() {
     final now = DateTime.now().millisecondsSinceEpoch;
     // solo el animal que está creciendo (y ya nacido) tiene necesidades; los demás quedan congelados
-    SimulationEngine.catchUp(s, now, simulate: a == store.growing && stageNow(a) > 0);
+    final sim = store.simulated(a);
+    // un animal congelado no acumula tiempo: al empezar a tener necesidades su reloj parte de ahora
+    if (sim && !s.wasSim) s.lastUpdatedAt = now;
+    s.wasSim = sim;
+    SimulationEngine.catchUp(s, now, simulate: sim);
+    if (s.dead) _die(now);
     if (now - _lastSave > 15000) save();
+  }
+
+  // todas las barras a cero más de 72 h: el animal muere y vuelve a empezar desde el huevo
+  void _die(int now) {
+    store.p.setString('death_notice', animalLabels[a] ?? '');
+    store.p.setInt('xp_${a.name}', 0);
+    s.reset(now);
+    save();
   }
 
   void save() {
     _lastSave = DateTime.now().millisecondsSinceEpoch;
     _db.save(s);
+    syncCareAlerts(); // reprograma los avisos de «barra a 0»
   }
 }
 
-// ======================= COLOR DEL CUERPO (rotación de tono) =======================
-ColorFilter hueFilter(double deg) {
-  final r = deg * pi / 180, c = cos(r), s = sin(r);
-  return ColorFilter.matrix(<double>[
-    0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0, 0,
-    0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283, 0, 0,
-    0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072, 0, 0,
-    0, 0, 0, 1, 0,
-  ]);
+const _careCh = MethodChannel('focuspet/blocker');
+int _lastAlertSync = 0;
+const _statNames = {'hunger': 'Hambre', 'hygiene': 'Higiene', 'energy': 'Energía', 'health': 'Salud', 'happiness': 'Felicidad'};
+
+/// Programa un aviso del sistema para el momento exacto en que cada barra llegaría a 0 (solo a 0, nunca antes).
+Future<void> syncCareAlerts() async {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  if (now - _lastAlertSync < 20000) return;
+  _lastAlertSync = now;
+  final list = <Map<String, Object>>[];
+  for (final a in Animal.values) {
+    if (!store.simulated(a)) continue;
+    SimulationEngine.zeroEta(Care.peek(a).s).forEach((k, secs) {
+      if (secs > 14 * 86400) return;
+      list.add({
+        'at': now + (secs * 1000).round(),
+        'text': '${animalTitle(a)}: ${_statNames[k]} a 0. Si no lo atiendes, puede desaparecer y volver a ser un huevo.',
+      });
+    });
+  }
+  try {
+    await _careCh.invokeMethod('scheduleCareAlerts', jsonEncode(list));
+  } catch (e) {
+    // sin canal nativo: solo avisos dentro de la app
+  }
 }
 
-Widget tinted(Animal a, Widget child) {
-  final h = store.p.getInt('hue_${a.name}') ?? 0;
-  return h == 0 ? child : ColorFiltered(colorFilter: hueFilter(h.toDouble()), child: child);
+/// Barras que acaban de llegar a 0 (cada caída a 0 se avisa una sola vez).
+List<String> takeCareAlerts() {
+  final out = <String>[];
+  for (final a in Animal.values) {
+    if (!store.simulated(a)) continue;
+    final c = Care.peek(a);
+    for (final k in c.s.newZeros) {
+      out.add('${animalTitle(a)}: ${_statNames[k]} ha llegado a 0');
+    }
+    if (c.s.newZeros.isNotEmpty) {
+      c.s.newZeros = [];
+      c.save();
+    }
+  }
+  return out;
 }
+
+Future<void> showCareAlert(BuildContext context, List<String> al) => showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+          title: const Text('⚠️ Atención'),
+          content: Text('${al.join('\n')}\n\nSi no lo atiendes, tu animal puede desaparecer y volver a ser un huevo.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vale'))],
+        ));
+
+Widget tinted(Animal a, Widget child) => child; // el animal ya no cambia de color
 
 class _P {
   final String e;
@@ -90,13 +150,16 @@ class _P {
 // ======================= PANTALLA DE CUIDADOS: 4 SALAS =======================
 class CareScreen extends StatefulWidget {
   final Animal animal;
-  const CareScreen({super.key, required this.animal});
+  final bool shared; // casa compartida (los 4 animales adultos)
+  const CareScreen({super.key, required this.animal, this.shared = false});
   @override
   State<CareScreen> createState() => _CareState();
 }
 
 class _CareState extends State<CareScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
-  Animal get a => widget.animal;
+  late Animal _cur = widget.animal;
+  bool _all = true, _alertOpen = false;
+  Animal get a => _cur;
   late Care c;
   Timer? _t, _emoT;
   late final AnimationController _fx =
@@ -121,7 +184,16 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
     }
     c = Care.of(a);
     _t = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => c = Care.of(a));
+      if (!mounted) return;
+      setState(() => c = Care.of(a));
+      for (final x in Animal.values) {
+        if (x != a && store.simulated(x)) Care.of(x); // pone al día a los demás animales de la casa
+      }
+      final al = takeCareAlerts();
+      if (al.isNotEmpty && !_alertOpen) {
+        _alertOpen = true;
+        showCareAlert(context, al).then((_) => _alertOpen = false);
+      }
     });
   }
 
@@ -209,20 +281,29 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
     _emo('happy');
   }
 
+  // en la casa compartida se puede atender a los 4 a la vez (consume una unidad por animal)
+  List<Animal> get _targets => (widget.shared && _all) ? [for (final x in store.order) if (stageNow(x) > 0) x] : [a];
+
   void _useItem(CareItem it, Offset at) {
     if (_egg) return;
     if (_level < it.minLevel) {
       _msg('🔒 Se desbloquea en el nivel ${it.minLevel}');
       return;
     }
+    final ts = _targets;
     final n = store.inv(it.id);
-    if (n < 1) {
-      _msg('No te queda 🛒');
+    if (n < ts.length) {
+      _msg(n < 1 ? 'No te queda 🛒' : 'Necesitas ${ts.length} unidades (tienes $n)');
       return;
     }
-    store.setInv(it.id, n - 1);
-    final xp = SimulationEngine.useItem(c.s, it);
-    c.save();
+    store.setInv(it.id, n - ts.length);
+    var xp = 0;
+    for (final t in ts) {
+      final ct = Care.of(t);
+      xp += SimulationEngine.useItem(ct.s, it);
+      ct.save();
+    }
+    c = Care.of(a);
     _gain(xp);
     _burst(it.emoji, at, 3);
     if (it.happiness > 0) _burst('💗', at, 3);
@@ -230,21 +311,87 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
     _emo('happy');
   }
 
-  void _drag(Offset p, double dist, Rect rect, Size sz) {
-    if (_egg) return;
-    if (room == 1) {
-      setState(() => sponge = p);
-      final onCreature = rect.contains(p);
-      final onStain = c.s.dirtLevel > 0 &&
-          _stains(sz.width, sz.height).take(c.s.dirtLevel).any((o) => (o - p).distance < 55);
-      final before = c.s.dirtLevel;
-      final xp = SimulationEngine.scrub(c.s, dist, onCreature: onCreature, onStain: onStain);
-      if ((onCreature || onStain) && _rnd.nextInt(3) == 0) _burst('🫧', p, 1);
-      if (c.s.dirtLevel < before) _burst('✨', p, 3);
-      _gain(xp);
-    } else if (rect.contains(p)) {
-      _pet(p);
+  // ---------- limpieza por arrastre ----------
+  Offset? _lastP;
+  final List<Offset> _stroke = [];
+  int _flashUntil = 0;
+
+  void _cleanPoop(int slot, Offset at) {
+    final xp = SimulationEngine.cleanPoop(c.s, slot);
+    if (xp == 0) return;
+    _burst('✨', at, 3);
+    _gain(xp);
+  }
+
+  void _afterClean() {
+    SimulationEngine.syncHygiene(c.s); // la higiene se recalcula según las caquitas que quedan
+    c.save();
+    if (c.s.poops.isEmpty) {
+      _burst('✨', Offset(_ss.width / 2, _ss.height * 0.55), 6);
+      _emo('happy');
     }
+  }
+
+  void _dragStart(Offset p) {
+    _lastP = p;
+    _stroke
+      ..clear()
+      ..add(p);
+  }
+
+  void _dragMove(Offset p, Rect rect, Size sz) {
+    if (_egg) return;
+    if (room != 1) {
+      if (rect.contains(p)) _pet(p);
+      return;
+    }
+    final from = _lastP ?? p;
+    final dist = (p - from).distance;
+    // se comprueba todo el tramo entre la posición anterior y la actual, no solo el punto final
+    final steps = max(1, (dist / (CareCfg.toolRadius * 0.4)).ceil());
+    final slots = _stains(sz.width, sz.height);
+    var creature = 0.0, cleaned = false;
+    for (int i = 1; i <= steps; i++) {
+      final q = Offset.lerp(from, p, i / steps)!;
+      _stroke.add(q);
+      if (rect.contains(q)) creature += dist / steps;
+      for (final slot in List<int>.from(c.s.poops)) {
+        if ((slots[slot] - q).distance <= CareCfg.toolRadius) {
+          _cleanPoop(slot, slots[slot]);
+          cleaned = true;
+        }
+      }
+    }
+    _lastP = p;
+    if (creature > 0) {
+      SimulationEngine.rub(c.s, creature);
+      if (_rnd.nextInt(3) == 0) _burst('🫧', p, 1);
+    }
+    if (cleaned) _afterClean();
+    setState(() => sponge = p);
+  }
+
+  // al soltar: se remata lo que quedó rozado y se señala lo que falta
+  void _dragEnd(Size sz) {
+    if (room == 1 && !_egg) {
+      final slots = _stains(sz.width, sz.height);
+      var cleaned = false;
+      for (final slot in List<int>.from(c.s.poops)) {
+        if (_stroke.any((q) => (slots[slot] - q).distance <= CareCfg.toolRadius * 1.25)) {
+          _cleanPoop(slot, slots[slot]);
+          cleaned = true;
+        }
+      }
+      if (cleaned) _afterClean();
+      if (c.s.poops.isNotEmpty) {
+        _flashUntil = DateTime.now().millisecondsSinceEpoch + 1600;
+        _msg('Quedan ${c.s.poops.length} 💩 por limpiar');
+      }
+    }
+    _lastP = null;
+    _stroke.clear();
+    c.save();
+    setState(() => sponge = null);
   }
 
   List<Offset> _stains(double w, double h) => [
@@ -272,7 +419,23 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                     subtitle: const Text('Atrapa frutas y esquiva lo dañino (3 vidas)'),
                     onTap: () {
                       Navigator.pop(ctx);
-                      _playFruit();
+                      _playTimed((s) => FruitGameScreen(animal: a, seconds: s));
+                    }),
+                ListTile(
+                    leading: const Text('🧩', style: TextStyle(fontSize: 28)),
+                    title: const Text('Encajar piezas'),
+                    subtitle: const Text('Completa líneas y no llegues al techo'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _playTimed((s) => TetrisGameScreen(animal: a, seconds: s));
+                    }),
+                ListTile(
+                    leading: const Text('☁️', style: TextStyle(fontSize: 28)),
+                    title: const Text('Saltar nubes'),
+                    subtitle: const Text('Sube de nube en nube sin caer'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _playTimed((s) => JumpGameScreen(animal: a, seconds: s));
                     }),
                 ListTile(
                     leading: const Text('🏃', style: TextStyle(fontSize: 28)),
@@ -286,9 +449,16 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
             ));
   }
 
-  Future<void> _playFruit() async {
-    final score = await Navigator.push<int>(
-        context, MaterialPageRoute(builder: (_) => FruitGameScreen(animal: a)));
+// el tiempo de juego se paga con monedas (como en el minijuego de correr)
+  Future<void> _playTimed(Widget Function(int secs) build) async {
+    final secs = await buyPlayTime(context);
+    if (secs == null || !mounted) return;
+    setState(() {});
+    await _playScreen(build(secs));
+  }
+
+  Future<void> _playScreen(Widget screen) async {
+    final score = await Navigator.push<int>(context, MaterialPageRoute(builder: (_) => screen));
     if (!mounted || score == null) return;
     _reward(score);
   }
@@ -309,23 +479,14 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
 
   int _petXpToday() => store.p.getString('pet_day') == _today ? (store.p.getInt('pet_xp') ?? 0) : 0;
 
-  int _coinsToday() => store.p.getString('mg_day') == _today ? (store.p.getInt('mg_coins') ?? 0) : 0;
-
-  void _addCoinsToday(int n) {
-    if (store.p.getString('mg_day') != _today) {
-      store.p.setString('mg_day', _today);
-      store.p.setInt('mg_coins', 0);
-    }
-    store.p.setInt('mg_coins', (store.p.getInt('mg_coins') ?? 0) + n);
-  }
-
   void _reward(int score) {
-    final r = CareCfg.reward(score, _coinsToday());
-    store.coins = store.coins + r.coins;
-    _addCoinsToday(r.coins);
+    final r = CareCfg.reward(score, 0);
+    for (final t in _targets) {
+      final ct = Care.of(t);
+      SimulationEngine.applyGameResult(ct.s);
+      ct.save();
+    }
     c = Care.of(a);
-    SimulationEngine.applyGameResult(c.s);
-    c.save();
     _gain(r.xp);
     setState(() {});
     showDialog(
@@ -333,7 +494,6 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
         builder: (ctx) => AlertDialog(
               title: const Text('¡Bien jugado! 🎉'),
               content: Text('$score puntos\n'
-                  '+${r.coins} 🪙${r.capped ? '  (tope diario de minijuegos)' : ''}\n'
                   '+${r.xp} ⭐ XP\n'
                   '+${CareCfg.gameHappiness.round()} 😊   ${CareCfg.gameEnergy.round()} ⚡'),
               actions: [
@@ -347,9 +507,6 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
               ],
             ));
   }
-
-  // ---------- tienda de cuidados ----------
-  List<String> get _ownedHues => store.p.getStringList('hue_owned') ?? <String>[];
 
   void _shop() {
     showModalBottomSheet(
@@ -372,49 +529,13 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                         trailing: FilledButton.tonal(
                             onPressed: _level < it.minLevel
                                 ? null
-                                : () {
-                                    if (store.coins < it.price) {
-                                      _msg('Te faltan monedas 🪙');
-                                      return;
-                                    }
-                                    store.coins = store.coins - it.price;
-                                    store.setInv(it.id, store.inv(it.id) + 1);
-                                    setS(() {});
-                                    setState(() {});
-                                  },
-                            child: Text(_level < it.minLevel ? '🔒 Nv ${it.minLevel}' : '🪙 ${it.price}')),
+                                : () => _askQty(it, () {
+                                      setS(() {});
+                                      setState(() {});
+                                    }),
+                            child: Text(_level < it.minLevel ? '🔒 Nv ${it.minLevel}' : '🪙 ${it.price} ▾')),
                       ),
                     const Divider(),
-                    const Text('Color del cuerpo 🎨', style: TextStyle(fontWeight: FontWeight.w700)),
-                    Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Wrap(spacing: 8, children: [
-                        for (final h in CareCfg.hues)
-                          ChoiceChip(
-                            label: Text(_level < h.minLevel
-                                ? '🔒 Nv ${h.minLevel}'
-                                : (h.deg == 0 || _ownedHues.contains('${h.deg}')
-                                    ? h.name
-                                    : '${h.name} · 🪙 ${h.price}')),
-                            selected: (store.p.getInt('hue_${a.name}') ?? 0) == h.deg,
-                            onSelected: _level < h.minLevel
-                                ? null
-                                : (_) {
-                                    if (h.deg != 0 && !_ownedHues.contains('${h.deg}')) {
-                                      if (store.coins < h.price) {
-                                        _msg('Te faltan monedas 🪙');
-                                        return;
-                                      }
-                                      store.coins = store.coins - h.price;
-                                      store.p.setStringList('hue_owned', [..._ownedHues, '${h.deg}']);
-                                    }
-                                    store.p.setInt('hue_${a.name}', h.deg);
-                                    setS(() {});
-                                    setState(() {});
-                                  },
-                          ),
-                      ]),
-                    ),
                     TextButton(
                         onPressed: () {
                           Navigator.pop(ctx);
@@ -441,6 +562,37 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
   }
 
   // ---------- interfaz ----------
+  String _dot(Animal x) {
+    final s = Care.of(x).s;
+    final m = [s.hunger, s.hygiene, s.energy, s.health, s.happiness].reduce(min);
+    return m <= 0.001 ? '🔴' : (m < CareCfg.criticalBelow ? '🟡' : '🟢');
+  }
+
+  // casa compartida: elegir animal o atender a todos a la vez
+  Widget _strip(Color ink) => SizedBox(
+      height: 46,
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+        for (final x in store.order)
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: ChoiceChip(
+                  label: Row(mainAxisSize: MainAxisSize.min, children: [
+                    isMystery(x) ? const Text('🥚') : AnimalIcon(x, 20),
+                    const SizedBox(width: 4),
+                    Text(_dot(x)),
+                  ]),
+                  selected: !_all && x == a,
+                  onSelected: (_) => setState(() {
+                        _cur = x;
+                        _all = false;
+                        c = Care.of(x);
+                      }))),
+        Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: ChoiceChip(
+                label: const Text('👥 Todos'), selected: _all, onSelected: (_) => setState(() => _all = true))),
+      ]));
+
   Widget _bar(String e, String name, double v) {
     final col = v > 50
         ? const Color(0xFF4CAF50)
@@ -531,8 +683,10 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
         final rect = Rect.fromCenter(center: cen, width: s * 0.95, height: s * 0.95);
         final egg = _egg;
         final st = c.s;
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        final tier = SimulationEngine.dirtTier(st, nowMs);
         final sad = st.critical || st.hunger < CareCfg.criticalBelow || st.hygiene < CareCfg.criticalBelow ||
-            st.energy < CareCfg.criticalBelow;
+            st.energy < CareCfg.criticalBelow || tier >= 2;
         final creature = tinted(
             a,
             FocusAnimal(
@@ -543,6 +697,7 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                 scale: animalScale(a),
                 egg: egg,
                 stage: dressStage(a),
+                dirt: tier,
                 eggProgress: eggProg(a),
                 emotion: emo ?? (sad && st.lightOn ? 'sad' : null)));
         final sp = sponge ?? Offset(w * .5, h * .80);
@@ -553,22 +708,25 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                   onTapDown: (d) {
                     if (!egg && room != 1 && rect.contains(d.localPosition)) _pet(d.localPosition);
                   },
-                  onPanUpdate: (d) => _drag(d.localPosition, d.delta.distance, rect, sz),
-                  onPanEnd: (_) {
-                    c.save();
-                    setState(() => sponge = null);
-                  },
+                  onPanStart: (d) => _dragStart(d.localPosition),
+                  onPanUpdate: (d) => _dragMove(d.localPosition, rect, sz),
+                  onPanEnd: (_) => _dragEnd(sz),
+                  onPanCancel: () => _dragEnd(sz),
                   child: ColoredBox(color: _roomTint))),
-          for (final o in _stains(w, h).take(st.dirtLevel))
+          for (final slot in st.poops)
             Positioned(
-                left: o.dx - 22,
-                top: o.dy - 12,
+                left: _stains(w, h)[slot].dx - 22,
+                top: _stains(w, h)[slot].dy - 40,
+                width: 44,
+                height: 44,
                 child: IgnorePointer(
-                    child: Container(
-                        width: 44,
-                        height: 24,
+                    child: DecoratedBox(
                         decoration: BoxDecoration(
-                            color: const Color(0xAA6B4A2B), borderRadius: BorderRadius.circular(12))))),
+                            shape: BoxShape.circle,
+                            border: nowMs < _flashUntil && (nowMs ~/ 250) % 2 == 0
+                                ? Border.all(color: const Color(0xFFE53935), width: 3)
+                                : null),
+                        child: Image.memory(sprite('poop'), fit: BoxFit.contain, gaplessPlayback: true)))),
           Positioned(
               left: cen.dx - box / 2,
               top: cen.dy - box / 2,
@@ -605,7 +763,15 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                       builder: (_, __) {
                         final now = DateTime.now().millisecondsSinceEpoch;
                         fx.removeWhere((p) => now - p.t0 > 1400);
+                        final nf = SimulationEngine.flies(st, now);
+                        final fl = _stains(w, h);
+                        final targets = st.poops.isEmpty ? [cen] : [for (final sl in st.poops) fl[sl].translate(0, -20)];
                         return Stack(children: [
+                          for (int i = 0; i < nf; i++)
+                            Positioned(
+                                left: targets[i % targets.length].dx + cos(now / 700.0 * (1 + 0.15 * i) + i * 2.1) * (28 + 8 * sin(now / 900.0 + i)) - 14,
+                                top: targets[i % targets.length].dy + sin(now / 520.0 * (1 + 0.15 * i) + i * 2.1) * 18 - 12,
+                                child: Image.memory(sprite('fly${(now ~/ 140 + i) % 3}'), width: 28, gaplessPlayback: true)),
                           for (final p in fx)
                             Positioned(
                                 left: p.x + p.vx * (now - p.t0) / 1000,
@@ -635,21 +801,48 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
         ]);
       });
 
-  // compra rápida con monedas cuando se agota
-  void _quickBuy(CareItem it) {
+  // compra de varias unidades de una vez
+  void _buy(CareItem it, int n) {
+    final cost = it.price * n;
+    if (store.coins < cost) {
+      _msg('Te faltan monedas 🪙 ($cost)');
+      return;
+    }
+    store.coins = store.coins - cost;
+    store.setInv(it.id, store.inv(it.id) + n);
+    setState(() {});
+    _msg('Comprado ${it.emoji} ×$n  −$cost 🪙');
+  }
+
+  void _askQty(CareItem it, [VoidCallback? done]) {
     if (_level < it.minLevel) {
       _msg('🔒 Se desbloquea en el nivel ${it.minLevel}');
       return;
     }
-    if (store.coins < it.price) {
-      _msg('Te faltan monedas 🪙 (${it.price})');
-      return;
-    }
-    store.coins = store.coins - it.price;
-    store.setInv(it.id, store.inv(it.id) + 1);
-    setState(() {});
-    _msg('Comprado ${it.emoji}  −${it.price} 🪙');
+    showModalBottomSheet(
+        context: context,
+        builder: (ctx) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text('${it.emoji} ${it.name} · tienes ${store.inv(it.id)}',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                for (final n in const [1, 3, 5, 10])
+                  ListTile(
+                      dense: true,
+                      title: Text('×$n'),
+                      trailing: Text('🪙 ${it.price * n}'),
+                      enabled: store.coins >= it.price * n,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _buy(it, n);
+                        done?.call();
+                      }),
+              ]),
+            ));
   }
+
+  void _quickBuy(CareItem it) => _askQty(it);
 
   Widget _food(CareItem it) {
     final n = store.inv(it.id);
@@ -688,7 +881,7 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
   Widget _tray(Color ink) {
     final hint = const [
       'Arrastra la comida hasta la boca',
-      'Frota con la esponja a tu animal y las manchas',
+      'Pasa la esponja por las caquitas 💩 y por tu animal',
       'Dale una poción para curarlo',
       'Apaga la luz para que duerma y recupere energía',
     ][room];
@@ -717,9 +910,12 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
             child: Switch(
                 value: c.s.lightOn,
                 onChanged: (v) {
-                  c.s.lightOn = v;
-                  c.save();
-                  setState(() {});
+                  for (final t in _targets) {
+                    final ct = Care.of(t);
+                    ct.s.lightOn = v;
+                    ct.save();
+                  }
+                  setState(() => c = Care.of(a));
                 }),
           ),
           Text(c.s.lightOn ? 'Luz encendida' : 'Luz apagada',
@@ -730,7 +926,7 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
         body = const SizedBox(height: 4);
     }
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(hint, style: TextStyle(fontSize: 12, color: ink)),
+      Text(hint + (widget.shared && _all ? ' · se aplica a los 4' : ''), style: TextStyle(fontSize: 12, color: ink)),
       const SizedBox(height: 4),
       body,
       const SizedBox(height: 6),
@@ -749,6 +945,7 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
           bottom: false,
           child: Column(children: [
             _hud(ink),
+            if (widget.shared) _strip(ink),
             Expanded(child: _stage(ink)),
             if (!_egg) _tray(ink),
           ]),
@@ -783,7 +980,8 @@ enum _GS { playing, paused, over }
 
 class FruitGameScreen extends StatefulWidget {
   final Animal animal;
-  const FruitGameScreen({super.key, required this.animal});
+  final int seconds; // tiempo de juego comprado con monedas
+  const FruitGameScreen({super.key, required this.animal, this.seconds = 60});
   @override
   State<FruitGameScreen> createState() => _FruitState();
 }
@@ -797,6 +995,9 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
   double px = 0.5, _w = 300, _h = 600, _spawn = 0.5;
   int _last = DateTime.now().millisecondsSinceEpoch;
   int score = 0, lives = CareCfg.fruitLives;
+  double timeLeft = 0, _inv = 0;
+  int bank = 0; // puntos de rondas anteriores
+  String endReason = '';
   _GS gs = _GS.playing;
 
   static const _fruits = ['🍎', '🍌', '🍇', '🍓', '🍒'];
@@ -805,6 +1006,7 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    timeLeft = widget.seconds.toDouble();
     _ctrl.addListener(_frame);
   }
 
@@ -816,9 +1018,12 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
   }
 
   void _restart() {
+    bank += score;
     items.clear();
     score = 0;
     lives = CareCfg.fruitLives;
+    _inv = 0;
+    endReason = '';
     _spawn = 0.5;
     px = 0.5;
     _last = DateTime.now().millisecondsSinceEpoch;
@@ -832,13 +1037,22 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
     setState(() {});
   }
 
-  void _exit() => Navigator.pop(context, score > 0 ? score : null);
+  void _exit() => Navigator.pop(context, (bank + score) > 0 ? bank + score : null);
 
   void _frame() {
     final now = DateTime.now().millisecondsSinceEpoch;
     final dt = ((now - _last) / 1000.0).clamp(0.0, 0.05).toDouble();
     _last = now;
     if (gs != _GS.playing || !mounted) return;
+    timeLeft -= dt;
+    _inv = max(0.0, _inv - dt);
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      gs = _GS.over;
+      endReason = 'time';
+      setState(() {});
+      return;
+    }
     _spawn -= dt;
     if (_spawn <= 0) {
       _spawn = max(CareCfg.fruitSpawnMin, CareCfg.fruitSpawn0 - score * CareCfg.fruitSpawnGain);
@@ -854,8 +1068,14 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
       final yy = it.y * _h;
       if (yy > _h - 105 && yy < _h - 25 && (it.x - px).abs() < 0.11) {
         if (it.bad) {
-          lives -= 1;
-          if (lives <= 0) gs = _GS.over;
+          if (_inv <= 0) {
+            lives -= 1;
+            _inv = CareCfg.fruitInvulnerable;
+            if (lives <= 0) {
+              gs = _GS.over;
+              endReason = 'lives';
+            }
+          }
         } else {
           score += CareCfg.fruitPoints;
         }
@@ -873,7 +1093,7 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              Text('Puntuación: $score  ·  ${CareCfg.reward(score, 0).coins} 🪙'),
+              Text('Puntuación: ${bank + score}  ·  +${CareCfg.reward(bank + score, 0).xp} ⭐'),
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: buttons),
             ]),
@@ -924,7 +1144,9 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
                   left: 8,
                   right: 8,
                   child: Row(children: [
-                    Text('🍎 $score', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
+                    Text('🍎 ${bank + score}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
+                    const Spacer(),
+                    Text('⏱️ ${mgClock(timeLeft)}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
                     const Spacer(),
                     Semantics(
                         label: 'Vidas: $lives',
@@ -942,8 +1164,8 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
                   OutlinedButton(onPressed: _exit, child: const Text('Salir y cobrar')),
                 ]),
               if (gs == _GS.over)
-                _card('Fin de la ronda 💥', [
-                  FilledButton(onPressed: _restart, child: const Text('Otra vez')),
+                _card(endReason == 'time' ? '¡Tiempo agotado! ⏱️' : 'Sin corazones 💔', [
+                  if (endReason != 'time') FilledButton(onPressed: _restart, child: const Text('Otra vez')),
                   OutlinedButton(onPressed: _exit, child: const Text('Salir y cobrar')),
                 ]),
             ]);
