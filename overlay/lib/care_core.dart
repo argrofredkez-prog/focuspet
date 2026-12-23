@@ -46,6 +46,7 @@ class CareCfg {
   static const int maxDirt = 5; // máximo de caquitas a la vez (una por posición del suelo)
   static const double toolRadius = 46.0; // radio de limpieza de la esponja (generoso, con margen)
   static const double dirtTier2Secs = 3 * 3600.0, dirtTier3Secs = 8 * 3600.0; // tiempo real sin limpiar
+  static const double poopGraceSeconds = 1800.0; // tras limpiar todo, mínimo 30 min hasta la primera caquita nueva
   static const double fliesAfterSecs = 1800.0; // con caquitas más de 30 min aparece una mosca
   static const int maxFlies = 3;
   static const double deathAfterSeconds = 72 * 3600.0; // todas las barras a cero más de 72 h: muere
@@ -176,6 +177,7 @@ class CareState {
   bool lightOn;
   List<int> poops = []; // posiciones del suelo con caquita (0..4)
   int dirtySince = 0; // desde cuándo hay suciedad (ms; 0 = limpio)
+  int lastCleanAt = 0; // cuándo se limpió la última caquita (ms)
   double zeroSeconds = 0; // tiempo con todas las barras a cero
   bool wasSim = false; // el animal tenía necesidades en la última actualización
   int alerted = 0; // barras a cero ya avisadas (bits) para no repetir el aviso
@@ -209,6 +211,7 @@ class CareState {
     lightOn = true;
     poops = [];
     dirtySince = 0;
+    lastCleanAt = 0;
     zeroSeconds = 0;
     alerted = 0;
     newZeros = [];
@@ -289,6 +292,7 @@ class CareStore {
       }
       s.dirtySince = m['dirtySince'] is num ? (m['dirtySince'] as num).toInt() : 0;
       if (s.poops.isNotEmpty && s.dirtySince <= 0) s.dirtySince = nowMs;
+      s.lastCleanAt = m['lastCleanAt'] is num ? (m['lastCleanAt'] as num).toInt() : 0;
       s.zeroSeconds = _n(m['zeroSeconds'], 0, 1e9, 0);
       s.alerted = m['alerted'] is int ? m['alerted'] as int : 0;
       s.wasSim = m['wasSim'] == true;
@@ -323,6 +327,7 @@ class CareStore {
             'dirtLevel': s.dirtLevel,
             'poops': s.poops,
             'dirtySince': s.dirtySince,
+            'lastCleanAt': s.lastCleanAt,
             'zeroSeconds': s.zeroSeconds,
             'alerted': s.alerted,
             'wasSim': s.wasSim,
@@ -368,7 +373,6 @@ class SimulationEngine {
 
   static void tick(CareState s, double step) {
     final k = CareCfg.timeScale * step;
-    final h0 = (s.hygiene / CareCfg.dirtStep).floor();
     if (s.lightOn) {
       s.energy += CareCfg.awakeEnergy * k;
       s.hunger += CareCfg.awakeHunger * k;
@@ -386,11 +390,10 @@ class SimulationEngine {
     s.energy = _cl(s.energy);
     s.health = _cl(s.health);
     s.happiness = _cl(s.happiness);
-    final h1 = (s.hygiene / CareCfg.dirtStep).floor();
-    if (h1 < h0) {
-      for (int i = 0; i < h0 - h1; i++) {
-        spawnPoop(s);
-      }
+    // caquitas según la higiene actual (no por cruce de umbral) y con tiempo de gracia tras limpiar
+    final desired = min(CareCfg.maxDirt, ((CareCfg.statMax - s.hygiene) / CareCfg.dirtStep).floor());
+    if (s.poops.length < desired && s.lastUpdatedAt - s.lastCleanAt >= CareCfg.poopGraceSeconds * 1000) {
+      spawnPoop(s);
     }
     s.zeroSeconds = s.isAllZero ? s.zeroSeconds + step : 0;
   }
@@ -464,7 +467,10 @@ class SimulationEngine {
   /// Limpia una caquita (idempotente: si ya no está no hace nada). Devuelve el XP ganado.
   static int cleanPoop(CareState s, int slot) {
     if (!s.poops.remove(slot)) return 0;
-    if (s.poops.isEmpty) s.dirtySince = 0;
+    if (s.poops.isEmpty) {
+      s.dirtySince = 0;
+      s.lastCleanAt = DateTime.now().millisecondsSinceEpoch;
+    }
     return CareCfg.xpPerStain;
   }
 
