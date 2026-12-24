@@ -897,6 +897,13 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
   Timer? _t;
   Timer? _chatT;
   bool done = false;
+  bool _closed = false;
+
+  void _close(bool again) {
+    if (_closed) return;
+    _closed = true;
+    Navigator.pop(context, again);
+  }
   String? speech; // frase que dice el animal desde la boca
   Timer? _speechT;
   Timer? _mouthT;
@@ -1069,7 +1076,7 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
       }
       return;
     }
-    final r = endAt.difference(now).inSeconds;
+    final r = (endAt.difference(now).inMilliseconds / 1000).ceil();
     if (r <= 0) {
       _complete();
     } else {
@@ -1121,10 +1128,16 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
     done = true;
     store.p.remove('active_session');
     _t?.cancel();
+    setState(() {
+      remaining = 0;
+      pauseStart = null;
+    });
     // vibración y aviso al terminar (no depende de la alarma programada)
     _ch.invokeMethod('endBuzz', {'v': widget.mode != 2, 'mode': widget.mode});
     _ch.invokeMethod('cancelEnd');
-    await _ch.invokeMethod('setBlocking', false);
+    try {
+      await _ch.invokeMethod('setBlocking', false).timeout(const Duration(seconds: 2));
+    } catch (_) {} // un fallo nativo no debe dejar la sesión colgada
     // el tiempo de estudio da monedas y XP (todo el balance está en CareCfg)
     final m = widget.minutes;
     final earned = CareCfg.studyCoins(m, sleep: widget.mode == 2, strict: widget.strict);
@@ -1137,10 +1150,10 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
     final stAfter = stageNow(xa);
     final evo = evolutionMessage(xa, stBefore, stAfter);
     const extra = '';
-    if (!mounted) return;
+    if (!mounted || _closed) return;
     setState(() => emotion = 'happy');
     await Future.delayed(const Duration(milliseconds: 3200));
-    if (!mounted) return;
+    if (!mounted || _closed) return;
     if (widget.mode == 0) {
       await dailyReward(context);
       if (!mounted) return;
@@ -1161,7 +1174,7 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
                   FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Otra sesión 🚀')),
               ],
             ));
-    if (mounted) Navigator.pop(context, again == true);
+    if (mounted && !_closed) _close(again == true);
   }
 
   Widget _banner(String t) => TweenAnimationBuilder<double>(
@@ -1315,7 +1328,12 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
                             onPressed: () =>
                                 _ch.invokeMethod('launchApp', e.substring(0, e.indexOf('|')))),
                     ]),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  // salida garantizada al llegar a cero
+                  if (done && remaining == 0)
+                    FilledButton(
+                        onPressed: () => _close(false),
+                        child: Text(widget.mode == 2 ? 'Terminar sueño ☀️' : 'Terminar sesión')),
+                  if (!done) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     FilledButton.tonal(
                         onPressed: paused ? _resume : _pause,
                         child: Text(paused
@@ -1329,7 +1347,7 @@ class _FocusState extends State<FocusScreen> with WidgetsBindingObserver {
                     IconButton.filledTonal(
                         onPressed: _addPhrase, icon: const Icon(Icons.chat_bubble_outline)),
                   ]),
-                  TextButton(
+                  if (!done) TextButton(
                       onPressed: _abandon,
                       child: Text('Abandonar', style: TextStyle(color: ink))),
                 ]),

@@ -81,6 +81,13 @@ class CareCfg {
   ]; // [más de X minutos, multiplicador]
   static const double studyXpPerMinute = 0.5, sleepXpFactor = 0.25;
 
+  // ---- descuento por cantidad ----
+  static double bulkDiscount(int n) => n >= 10 ? 0.25 : (n >= 5 ? 0.18 : (n >= 3 ? 0.10 : 0.0));
+  static int bulkPrice(int price, int n) => max(1, (price * n * (1.0 - bulkDiscount(n))).floor());
+
+  // ---- récords ----
+  static const int recordXp = 10; // XP extra al superar un récord
+
   // ---- minijuegos ----
   static const double pointsPerXp = 50.0;
   // los minijuegos se pagan con monedas, como el de correr: cada moneda = 15 s de juego
@@ -88,14 +95,14 @@ class CareCfg {
   static const List<int> playMinutes = [1, 3, 5];
   static const double gameHappiness = 15.0, gameEnergy = -10.0;
   static const int fruitLives = 3, fruitPoints = 10;
-  static const double fruitSpeed0 = 0.30, fruitSpeedGain = 0.002; // fracción de pantalla por segundo (+ por punto)
-  static const double fruitSpawn0 = 0.9, fruitSpawnMin = 0.35, fruitSpawnGain = 0.0025;
-  static const double fruitBad0 = 0.15, fruitBadMax = 0.35, fruitBadGain = 0.0017;
+  static const double fruitSpeed0 = 0.28, fruitSpeedGain = 0.0005, fruitSpeedMax = 0.65; // pantalla/s (+ por punto)
+  static const double fruitSpawn0 = 0.95, fruitSpawnMin = 0.5, fruitSpawnGain = 0.0006;
+  static const double fruitBad0 = 0.12, fruitBadMax = 0.28, fruitBadGain = 0.0004;
   static const double fruitInvulnerable = 1.0; // tras tocar una bomba no se pierde otra vida durante 1 s
 
   // Encajar piezas (estilo tetris con base que sube)
   static const int tetCols = 10, tetRows = 18;
-  static const double tetFall0 = 0.8, tetFallMin = 0.1, tetFallPerLevel = 0.06;
+  static const double tetFall0 = 0.65, tetFallMin = 0.1, tetFallPerLevel = 0.06;
   static const int tetLinesPerLevel = 5;
   static const double tetRiseAfter = 20.0, tetRiseEvery = 8.0; // sin hacer líneas: la base sube
   static const List<int> tetLinePoints = [0, 20, 50, 90, 150];

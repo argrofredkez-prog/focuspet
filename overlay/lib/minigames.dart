@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'animal_background.dart';
@@ -185,6 +186,7 @@ class _TetrisState extends State<TetrisGameScreen> with SingleTickerProviderStat
 
   @override
   void dispose() {
+    _release();
     _ctrl.removeListener(_frame);
     _ctrl.dispose();
     super.dispose();
@@ -345,12 +347,40 @@ class _TetrisState extends State<TetrisGameScreen> with SingleTickerProviderStat
 
   void _exit() => Navigator.pop(context, (bank + score) > 0 ? bank + score : null);
 
-  Widget _btn(String t, VoidCallback f) => Expanded(
+  Timer? _hold;
+
+  void _release() {
+    _hold?.cancel();
+    _hold = null;
+  }
+
+  // responde al tocar; con repeat, se repite mientras se mantiene pulsado
+  Widget _btn(String t, VoidCallback f, {bool repeat = false}) => Expanded(
       child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: FilledButton.tonal(
-              onPressed: gs == MgState.playing ? () => setState(f) : null,
-              child: Text(t, style: const TextStyle(fontSize: 22)))));
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Listener(
+              onPointerDown: (_) {
+                _release();
+                if (gs != MgState.playing) return;
+                setState(f);
+                if (!repeat) return;
+                _hold = Timer(const Duration(milliseconds: 160), () {
+                  _hold = Timer.periodic(const Duration(milliseconds: 55), (_) {
+                    if (!mounted || gs != MgState.playing) {
+                      _release();
+                      return;
+                    }
+                    setState(f);
+                  });
+                });
+              },
+              onPointerUp: (_) => _release(),
+              onPointerCancel: (_) => _release(),
+              child: Container(
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: Colors.white70, borderRadius: BorderRadius.circular(18)),
+                  child: Text(t, style: const TextStyle(fontSize: 24, color: kInk))))));
 
   @override
   Widget build(BuildContext context) {
@@ -420,22 +450,22 @@ class _TetrisState extends State<TetrisGameScreen> with SingleTickerProviderStat
                         if (gs != MgState.playing) return;
                         _dragX += d.delta.dx;
                         _dragY += d.delta.dy;
-                        while (_dragX > _cell) {
+                        while (_dragX > _cell * 0.65) {
                           _move(1);
-                          _dragX -= _cell;
+                          _dragX -= _cell * 0.65;
                         }
-                        while (_dragX < -_cell) {
+                        while (_dragX < -_cell * 0.65) {
                           _move(-1);
-                          _dragX += _cell;
+                          _dragX += _cell * 0.65;
                         }
-                        while (_dragY > _cell * 1.2) {
+                        while (_dragY > _cell * 0.8) {
                           _down();
-                          _dragY -= _cell * 1.2;
+                          _dragY -= _cell * 0.8;
                         }
                         setState(() {});
                       },
                       onPanEnd: (d) {
-                        if (gs == MgState.playing && d.velocity.pixelsPerSecond.dy > 900) setState(_hardDrop);
+                        if (gs == MgState.playing && d.velocity.pixelsPerSecond.dy > 600) setState(_hardDrop);
                       },
                       child: CustomPaint(
                         size: Size(cols * _cell, rows * _cell),
@@ -449,9 +479,10 @@ class _TetrisState extends State<TetrisGameScreen> with SingleTickerProviderStat
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
                 child: Row(children: [
-                  _btn('◀', () => _move(-1)),
+                  _btn('◀', () => _move(-1), repeat: true),
                   _btn('⟳', _rotate),
-                  _btn('▶', () => _move(1)),
+                  _btn('▼', _down, repeat: true),
+                  _btn('▶', () => _move(1), repeat: true),
                   _btn('⏬', _hardDrop),
                 ]),
               ),

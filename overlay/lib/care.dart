@@ -315,6 +315,7 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
   Offset? _lastP;
   final List<Offset> _stroke = [];
   int _flashUntil = 0;
+  Offset? _brush; // cepillo dorado bajo el dedo al acariciar
 
   void _cleanPoop(int slot, Offset at) {
     final xp = SimulationEngine.cleanPoop(c.s, slot);
@@ -337,11 +338,13 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
     _stroke
       ..clear()
       ..add(p);
+    if (room != 1 && !_egg) setState(() => _brush = p);
   }
 
   void _dragMove(Offset p, Rect rect, Size sz) {
     if (_egg) return;
     if (room != 1) {
+      setState(() => _brush = p);
       if (rect.contains(p)) _pet(p);
       return;
     }
@@ -373,6 +376,7 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
 
   // al soltar: se remata lo que quedó rozado y se señala lo que falta
   void _dragEnd(Size sz) {
+    if (_brush != null) setState(() => _brush = null);
     if (room == 1 && !_egg) {
       final slots = _stains(sz.width, sz.height);
       var cleaned = false;
@@ -419,6 +423,7 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                     subtitle: const Text('Atrapa frutas y esquiva lo dañino (3 vidas)'),
                     onTap: () {
                       Navigator.pop(ctx);
+                      _game = 'fruit';
                       _playTimed((s) => FruitGameScreen(animal: a, seconds: s));
                     }),
                 ListTile(
@@ -427,6 +432,7 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                     subtitle: const Text('Completa líneas y no llegues al techo'),
                     onTap: () {
                       Navigator.pop(ctx);
+                      _game = 'tetris';
                       _playTimed((s) => TetrisGameScreen(animal: a, seconds: s));
                     }),
                 ListTile(
@@ -435,6 +441,7 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                     subtitle: const Text('Sube de nube en nube sin caer'),
                     onTap: () {
                       Navigator.pop(ctx);
+                      _game = 'jump';
                       _playTimed((s) => JumpGameScreen(animal: a, seconds: s));
                     }),
                 ListTile(
@@ -463,7 +470,10 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
     _reward(score);
   }
 
+  String _game = 'run'; // minijuego en curso, para su récord
+
   Future<void> _playRun() async {
+    _game = 'run';
     store.p.setInt('lastrun', 0);
     await Navigator.push(context, MaterialPageRoute(builder: (_) => GameScreen(animal: a)));
     if (!mounted) return;
@@ -487,14 +497,21 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
       ct.save();
     }
     c = Care.of(a);
-    _gain(r.xp);
+    // récord por minijuego: la primera partida lo fija; superarlo da XP extra
+    final key = 'rec_$_game';
+    final old = store.p.getInt(key) ?? 0;
+    if (score > old) store.p.setInt(key, score);
+    final beaten = old > 0 && score > old;
+    final xp = r.xp + (beaten ? CareCfg.recordXp : 0);
+    _gain(xp);
     setState(() {});
     showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
               title: const Text('¡Bien jugado! 🎉'),
-              content: Text('$score puntos\n'
-                  '+${r.xp} ⭐ XP\n'
+              content: Text('$score puntos · récord ${max(score, old)}\n'
+                  '${beaten ? '🏆 ¡Nuevo récord! +${CareCfg.recordXp} XP\n' : ''}'
+                  '+$xp ⭐ XP\n'
                   '+${CareCfg.gameHappiness.round()} 😊   ${CareCfg.gameEnergy.round()} ⚡'),
               actions: [
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
@@ -798,12 +815,18 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                         '🥚 Aún es un huevo: completa sesiones de estudio para incubarlo (${store.xp(a)}/${CareCfg.hatchXp} XP)',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: ink, fontWeight: FontWeight.w700)))),
+          if (_brush != null && room != 1)
+            Positioned(
+                left: _brush!.dx - 64,
+                top: _brush!.dy - 30,
+                child: IgnorePointer(
+                    child: Image.memory(sprite('brush'), width: 92, gaplessPlayback: true))),
         ]);
       });
 
   // compra de varias unidades de una vez
   void _buy(CareItem it, int n) {
-    final cost = it.price * n;
+    final cost = CareCfg.bulkPrice(it.price, n);
     if (store.coins < cost) {
       _msg('Te faltan monedas 🪙 ($cost)');
       return;
@@ -830,9 +853,9 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                 for (final n in const [1, 3, 5, 10])
                   ListTile(
                       dense: true,
-                      title: Text('×$n'),
-                      trailing: Text('🪙 ${it.price * n}'),
-                      enabled: store.coins >= it.price * n,
+                      title: Text(n < 3 ? '×$n' : '×$n  (−${(CareCfg.bulkDiscount(n) * 100).round()} %)'),
+                      trailing: Text('🪙 ${CareCfg.bulkPrice(it.price, n)}'),
+                      enabled: store.coins >= CareCfg.bulkPrice(it.price, n),
                       onTap: () {
                         Navigator.pop(ctx);
                         _buy(it, n);
@@ -1060,7 +1083,7 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
       items.add(_Fall(0.08 + _r.nextDouble() * 0.84, -0.05, bad,
           bad ? _bads[_r.nextInt(_bads.length)] : _fruits[_r.nextInt(_fruits.length)]));
     }
-    final spd = CareCfg.fruitSpeed0 + score * CareCfg.fruitSpeedGain; // fracción de pantalla por segundo
+    final spd = min(CareCfg.fruitSpeedMax, CareCfg.fruitSpeed0 + score * CareCfg.fruitSpeedGain); // fracción de pantalla por segundo
     for (final it in items) {
       it.y += spd * dt;
     }
