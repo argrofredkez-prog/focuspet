@@ -79,7 +79,7 @@ class PetStats extends StatelessWidget {
       );
     }
     final xp = store.xp(animal);
-    final st = stageOf(xp);
+    final st = stageNow(animal);
     final h = store.hunger(animal);
     final lv = CareCfg.levelOf(xp);
     final prog = CareCfg.xpIntoLevel(xp) / CareCfg.xpNeeded(lv);

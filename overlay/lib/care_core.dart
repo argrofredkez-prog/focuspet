@@ -70,6 +70,8 @@ class CareCfg {
   static const int xpBase = 50, xpGrowth = 8; // xpNeeded(nivel) = 50 + 8 · nivel
   static const int hatchXp = 30; // el huevo eclosiona con 30 XP
   static const int juvenileLevel = 7, adultLevel = 20;
+  static const int juvenileXp = 1000, adultXp = 3000, oldAdultXp = 2470; // XP total por etapa
+  static const int babyDays = 7, teenDays = 10; // duración mínima de cada etapa
 
   // ---- estudio: el tiempo de estudio da monedas y XP ----
   static const double minutesPerCoin = 5.0, sleepMinutesPerCoin = 20.0;
@@ -95,9 +97,9 @@ class CareCfg {
   static const List<int> playMinutes = [1, 3, 5];
   static const double gameHappiness = 15.0, gameEnergy = -10.0;
   static const int fruitLives = 3, fruitPoints = 10;
-  static const double fruitSpeed0 = 0.28, fruitSpeedGain = 0.0005, fruitSpeedMax = 0.65; // pantalla/s (+ por punto)
-  static const double fruitSpawn0 = 0.95, fruitSpawnMin = 0.5, fruitSpawnGain = 0.0006;
-  static const double fruitBad0 = 0.12, fruitBadMax = 0.28, fruitBadGain = 0.0004;
+  static const double fruitSpeed0 = 0.38, fruitSpeedGain = 0.001, fruitSpeedMax = 0.9; // pantalla/s (+ por punto)
+  static const double fruitSpawn0 = 0.8, fruitSpawnMin = 0.38, fruitSpawnGain = 0.0012;
+  static const double fruitBad0 = 0.18, fruitBadMax = 0.38, fruitBadGain = 0.0008;
   static const double fruitInvulnerable = 1.0; // tras tocar una bomba no se pierde otra vida durante 1 s
 
   // Encajar piezas (estilo tetris con base que sube)
@@ -155,8 +157,7 @@ class CareCfg {
   /// 0 huevo · 1 pequeño · 2 mediano · 3 grande
   static int stageOfXp(int xp) {
     if (xp < hatchXp) return 0;
-    final l = levelOf(xp);
-    return l >= adultLevel ? 3 : (l >= juvenileLevel ? 2 : 1);
+    return xp >= adultXp ? 3 : (xp >= juvenileXp ? 2 : 1);
   }
 
   static int studyCoins(int minutes, {required bool sleep, required bool strict}) {

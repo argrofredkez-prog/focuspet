@@ -31,7 +31,7 @@ const _babyPals = {
 // Etapa adolescente: colores de las imágenes de referencia (pastel con chaleco de cuero y bandana)
 const _teenPals = {
   Animal.cerdo: _Pal(Color(0xFFF6B5AE), Color(0xFFFBD3CC), Color(0xFFFAC9C2), Color(0xFFC07478), Color(0xFFEE9AA2)),
-  Animal.unicornio: _Pal(Color(0xFFD4EFE6), Color(0xFFEAF8F3), Color(0xFFFDF1EC), Color(0xFFB0889F), Color(0xFFFFB6CB)),
+  Animal.unicornio: _Pal(Color(0xFFFFFDFB), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFB0889F), Color(0xFFFFB6CB)),
   Animal.tigre: _Pal(Color(0xFFE8B363), Color(0xFFF3CF8E), Color(0xFFF7E4B4), Color(0xFF9A6A2E), Color(0xFFE5A58F)),
   Animal.cocodrilo: _Pal(Color(0xFF9FD8BE), Color(0xFFC4EBD9), Color(0xFFFFEFB8), Color(0xFF6F98A0), Color(0xFFF2A0B0)),
 };

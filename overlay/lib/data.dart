@@ -177,7 +177,36 @@ const modeEmoji = ['📚', '📚', '😴'];
 const stageNames = ['Huevo 🥚', 'Pequeño', 'Mediano', 'Grande'];
 const stageScale = [1.0, 0.7, 0.84, 1.0];
 int stageOf(int xp) => CareCfg.stageOfXp(xp); // etapas por nivel (CONFIG en care_core.dart)
-int stageNow(Animal a) => stageOf(store.xp(a));
+int stageNow(Animal a) {
+  final s = stageOf(store.xp(a));
+  final bk = 'born_${a.name}', tk = 'teen_${a.name}';
+  if (s == 0) {
+    if (store.p.containsKey(bk)) store.p.remove(bk);
+    if (store.p.containsKey(tk)) store.p.remove(tk);
+    return 0;
+  }
+  // quien ya era adulto con el umbral anterior (o ya está marcado) no retrocede
+  final mark = store.p.getInt(bk);
+  if (mark == 0 || (mark == null && store.xp(a) >= CareCfg.oldAdultXp)) {
+    if (mark == null) store.p.setInt(bk, 0);
+    return 3;
+  }
+  // además de XP, bebé y adolescente duran unos días (los adultos que ya existían no retroceden)
+  final now = DateTime.now().millisecondsSinceEpoch;
+  const day = 86400000;
+  var born = store.p.getInt(bk);
+  if (born == null) {
+    born = now;
+    store.p.setInt(bk, born);
+  }
+  if (s == 1 || now - born < CareCfg.babyDays * day) return 1;
+  var teen = store.p.getInt(tk);
+  if (teen == null) {
+    teen = now;
+    store.p.setInt(tk, teen);
+  }
+  return (s == 2 || now - teen < CareCfg.teenDays * day) ? 2 : 3;
+}
 
 /// Huevo aún sin eclosionar del animal que está creciendo: no se revela cuál es (ni por color, fondo, tienda ni mascota).
 bool isMystery(Animal a) => a == store.growing && stageNow(a) == 0;
@@ -294,7 +323,7 @@ class Store {
   /// El animal que está creciendo ahora (el único con necesidades); null si ya son adultos los 4.
   Animal? get growing {
     for (final a in order) {
-      if (stageOf(xp(a)) < 3) return a;
+      if (stageNow(a) < 3) return a;
     }
     return null;
   }
