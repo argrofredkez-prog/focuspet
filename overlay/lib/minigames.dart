@@ -639,6 +639,7 @@ class _JumpState extends State<JumpGameScreen> with SingleTickerProviderStateMix
         type = 2;
       }
       _lastFragile = type == 2;
+      if (type == 0 && _r.nextDouble() < 0.09) type = 3; // muelle: súper salto
       final sp = CareCfg.jumpCloudSpeedMin +
           _r.nextDouble() * (CareCfg.jumpCloudSpeedMax - CareCfg.jumpCloudSpeedMin) * (1 + min(1.0, topY / 4000));
       clouds.add(_Cloud(w / 2 + _r.nextDouble() * (1 - w), topY, type == 1 ? (_r.nextBool() ? sp : -sp) : 0, w, type));
@@ -678,7 +679,7 @@ class _JumpState extends State<JumpGameScreen> with SingleTickerProviderStateMix
     if (vy < 0) {
       for (final c in clouds) {
         if (!c.broken && prevY >= c.y && py <= c.y && (px - c.x).abs() < c.w / 2 + 0.04) {
-          vy = CareCfg.jumpVelocity;
+          vy = CareCfg.jumpVelocity * (c.type == 3 ? 1.6 : 1.0);
           py = c.y;
           if (c.type == 2) c.broken = true; // frágil: se rompe tras un solo salto
           break;
@@ -793,6 +794,12 @@ class _JumpState extends State<JumpGameScreen> with SingleTickerProviderStateMix
                   left: (c.x - c.w / 2) * _w,
                   top: _sy(c.y) - 12,
                   child: IgnorePointer(child: _cloud(c, c.w * _w))),
+              for (final c in clouds)
+                if (c.type == 3)
+                  Positioned(
+                      left: c.x * _w - 11,
+                      top: _sy(c.y) - 24,
+                      child: const IgnorePointer(child: Text('🌀', style: TextStyle(fontSize: 20)))),
             Positioned.fill(
                 child: IgnorePointer(child: CustomPaint(painter: _TrailPainter(trail, _w, _h, camY)))),
             Positioned(

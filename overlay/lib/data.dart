@@ -78,6 +78,8 @@ const catalog = <Item>[
   Item('a_surf', 'Tabla de surf', '🏄', 180, 'acc', slot: 'ride'),
   Item('a_car', 'Coche descapotable', '🏎️', 320, 'acc', slot: 'ride'),
   // ropa y objetos de la etapa bebé
+  Item('b_muslin', 'Muselina (unicornio)', '☁️', 14, 'acc', slot: 'back'),
+  Item('b_suit', 'Trajecito y gorro (unicornio)', '🌈', 18, 'acc', slot: 'back'),
   Item('b_bonnet', 'Gorrito de bebé', '👶', 12, 'acc', slot: 'head'),
   Item('b_bib', 'Babero', '💧', 10, 'acc', slot: 'neck'),
   Item('b_diaper', 'Pañal', '🩲', 8, 'acc', slot: 'diaper'),

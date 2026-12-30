@@ -79,9 +79,10 @@ class _ShopState extends State<ShopScreen> {
   Widget _accs({bool baby = false}) {
     final worn = store.accIds(a);
     final order = baby
-        ? ['head', 'neck', 'diaper', 'face', 'hand']
+        ? ['head', 'neck', 'back', 'diaper', 'face', 'hand']
         : ['head', 'neck', 'glasses', 'eyes', 'face', 'back', 'hand', 'ride'];
-    final all = allItems().where((i) => i.kind == 'acc' && i.id.startsWith('b_') == baby).toList();
+    final all = allItems().where((i) => i.kind == 'acc' && i.id.startsWith('b_') == baby &&
+        (a == Animal.unicornio || (i.id != 'b_muslin' && i.id != 'b_suit'))).toList();
     final rows = <Widget>[];
     if (baby) {
       rows.add(Padding(

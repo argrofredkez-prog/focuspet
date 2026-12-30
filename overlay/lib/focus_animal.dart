@@ -149,7 +149,12 @@ class _FocusAnimalState extends State<FocusAnimal> with TickerProviderStateMixin
                   child: Stack(alignment: Alignment.center, children: [
                     if (ride && !car && widget.acc.contains('a_scooter')) layer('scooter', 6.8, 28.7, 80),
                     if (ride && !car && widget.acc.contains('a_surf')) layer('surf', 15, 88, 70),
-                    if (car)
+                    // bebé unicornio con objeto de las láminas: imagen completa
+                    if (_babyArt != null)
+                      Positioned(
+                          bottom: sz * 0.2,
+                          child: Image.memory(sprite(_babyArt!), height: sz * 1.05, gaplessPlayback: true, filterQuality: FilterQuality.medium))
+                    else if (car)
                       // el animal va dentro del coche: solo se le ve la cabeza, como en la imagen
                       Positioned(
                           left: 0,
@@ -176,6 +181,15 @@ class _FocusAnimalState extends State<FocusAnimal> with TickerProviderStateMixin
         },
       ),
     ));
+  }
+
+  String? get _babyArt {
+    if (widget.egg || widget.stage != 1 || widget.animal != Animal.unicornio || widget.mode == 0 || widget.mode == 2) return null;
+    if (widget.acc.contains('b_muslin')) return 'bu_muslin';
+    if (widget.acc.contains('b_teddy')) return 'bu_teddy';
+    if (widget.acc.contains('b_rattle')) return 'bu_rattle';
+    if (widget.acc.contains('b_suit')) return 'bu_suit';
+    return null;
   }
 
   Widget _zzz(double p, Color color) => Positioned(
@@ -1138,17 +1152,25 @@ class _AnimalPainter extends CustomPainter {
   }
 
   void _teddy(Canvas c) {
-    const br = Color(0xFFC99A6B), line = Color(0xFF8A6244);
-    for (final o in const [Offset(84, 61), Offset(84, 54)]) {
-      c.drawCircle(o, o.dy > 58 ? 5 : 4, _f(br));
-      c.drawCircle(o, o.dy > 58 ? 5 : 4, _l(line, 0.8));
+    const br = Color(0xFFC99A6B), line = Color(0xFF8A6244), muzzle = Color(0xFFF3DCC0);
+    void ball(double x, double y, double r, [Color col = br]) {
+      c.drawCircle(Offset(x, y), r, _f(col));
+      c.drawCircle(Offset(x, y), r, _l(line, 0.8));
     }
-    c.drawCircle(const Offset(80.8, 50.8), 1.5, _f(br));
-    c.drawCircle(const Offset(87.2, 50.8), 1.5, _f(br));
-    c.drawCircle(const Offset(82.8, 53.6), 0.6, _f(line));
-    c.drawCircle(const Offset(85.2, 53.6), 0.6, _f(line));
-    c.drawCircle(const Offset(84, 55.4), 0.8, _f(line));
-    c.drawCircle(const Offset(84, 58.4), 1.1, _f(const Color(0xFFF6A9C8)));
+
+    ball(43, 76, 4.5);
+    ball(57, 76, 4.5);
+    ball(50, 70, 8.5); // cuerpo
+    ball(43, 52, 3.5);
+    ball(57, 52, 3.5);
+    ball(50, 59, 8.5); // cabeza
+    ball(50, 62, 3.6, muzzle);
+    c.drawCircle(const Offset(46.8, 57.5), 1, _f(line));
+    c.drawCircle(const Offset(53.2, 57.5), 1, _f(line));
+    c.drawCircle(const Offset(50, 61), 1.1, _f(line));
+    c.drawCircle(const Offset(50, 67), 2, _f(const Color(0xFFF6A9C8))); // lazo
+    ball(39.5, 68, 4); // patitas que lo abrazan
+    ball(60.5, 68, 4);
   }
 
   // ---------------- bebé (según las imágenes de referencia) ----------------

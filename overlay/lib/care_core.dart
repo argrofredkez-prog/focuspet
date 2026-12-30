@@ -97,9 +97,9 @@ class CareCfg {
   static const List<int> playMinutes = [1, 3, 5];
   static const double gameHappiness = 15.0, gameEnergy = -10.0;
   static const int fruitLives = 3, fruitPoints = 10;
-  static const double fruitSpeed0 = 0.38, fruitSpeedGain = 0.001, fruitSpeedMax = 0.9; // pantalla/s (+ por punto)
-  static const double fruitSpawn0 = 0.8, fruitSpawnMin = 0.38, fruitSpawnGain = 0.0012;
-  static const double fruitBad0 = 0.18, fruitBadMax = 0.38, fruitBadGain = 0.0008;
+  static const double fruitSpeed0 = 0.31, fruitSpeedGain = 0.0005, fruitSpeedMax = 0.65; // pantalla/s (+ por punto)
+  static const double fruitSpawn0 = 0.9, fruitSpawnMin = 0.5, fruitSpawnGain = 0.0006;
+  static const double fruitBad0 = 0.12, fruitBadMax = 0.27, fruitBadGain = 0.0004;
   static const double fruitInvulnerable = 1.0; // tras tocar una bomba no se pierde otra vida durante 1 s
 
   // Encajar piezas (estilo tetris con base que sube)

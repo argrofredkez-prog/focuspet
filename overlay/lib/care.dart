@@ -817,10 +817,10 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                         style: TextStyle(color: ink, fontWeight: FontWeight.w700)))),
           if (_brush != null && room != 1)
             Positioned(
-                left: _brush!.dx - 64,
+                left: _brush!.dx - 32,
                 top: _brush!.dy - 30,
                 child: IgnorePointer(
-                    child: Image.memory(sprite('brush'), width: 92, gaplessPlayback: true))),
+                    child: Image.memory(sprite('brush'), width: 120, gaplessPlayback: true))),
         ]);
       });
 
@@ -1021,6 +1021,7 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
   double timeLeft = 0, _inv = 0;
   int bank = 0; // puntos de rondas anteriores
   String endReason = '';
+  int _combo = 0; // frutas seguidas sin fallar
   _GS gs = _GS.playing;
 
   static const _fruits = ['🍎', '🍌', '🍇', '🍓', '🍒'];
@@ -1046,6 +1047,7 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
     score = 0;
     lives = CareCfg.fruitLives;
     _inv = 0;
+    _combo = 0;
     endReason = '';
     _spawn = 0.5;
     px = 0.5;
@@ -1081,7 +1083,7 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
       _spawn = max(CareCfg.fruitSpawnMin, CareCfg.fruitSpawn0 - score * CareCfg.fruitSpawnGain);
       final bad = _r.nextDouble() < min(CareCfg.fruitBadMax, CareCfg.fruitBad0 + score * CareCfg.fruitBadGain);
       items.add(_Fall(0.08 + _r.nextDouble() * 0.84, -0.05, bad,
-          bad ? _bads[_r.nextInt(_bads.length)] : _fruits[_r.nextInt(_fruits.length)]));
+          bad ? _bads[_r.nextInt(_bads.length)] : (_r.nextDouble() < 0.08 ? '🌟' : _fruits[_r.nextInt(_fruits.length)])));
     }
     final spd = min(CareCfg.fruitSpeedMax, CareCfg.fruitSpeed0 + score * CareCfg.fruitSpeedGain); // fracción de pantalla por segundo
     for (final it in items) {
@@ -1089,9 +1091,10 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
     }
     items.removeWhere((it) {
       final yy = it.y * _h;
-      if (yy > _h - 105 && yy < _h - 25 && (it.x - px).abs() < 0.11) {
+      if (yy > _h - 105 && yy < _h - 25 && (it.x - px).abs() < 0.13) {
         if (it.bad) {
           if (_inv <= 0) {
+            _combo = 0;
             lives -= 1;
             _inv = CareCfg.fruitInvulnerable;
             if (lives <= 0) {
@@ -1100,11 +1103,16 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
             }
           }
         } else {
-          score += CareCfg.fruitPoints;
+          _combo++;
+          // estrella ×3; cada 5 seguidas, puntos extra
+          score += CareCfg.fruitPoints * (it.e == '🌟' ? 3 : 1);
+          if (_combo % 5 == 0) score += CareCfg.fruitPoints * 2;
         }
         return true;
       }
-      return it.y > 1.05;
+      final missed = it.y > 1.05;
+      if (missed && !it.bad) _combo = 0;
+      return missed;
     });
     setState(() {});
   }
@@ -1140,6 +1148,9 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
               Positioned.fill(
                   child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
+                      onPanDown: (d) {
+                        if (gs == _GS.playing) px = (d.localPosition.dx / _w).clamp(0.05, 0.95).toDouble();
+                      },
                       onPanUpdate: (d) {
                         if (gs == _GS.playing) px = (px + d.delta.dx / _w).clamp(0.05, 0.95).toDouble();
                       },
@@ -1167,7 +1178,7 @@ class _FruitState extends State<FruitGameScreen> with SingleTickerProviderStateM
                   left: 8,
                   right: 8,
                   child: Row(children: [
-                    Text('🍎 ${bank + score}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
+                    Text('🍎 ${bank + score}${_combo > 1 ? '  🔥$_combo' : ''}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
                     const Spacer(),
                     Text('⏱️ ${mgClock(timeLeft)}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
                     const Spacer(),
