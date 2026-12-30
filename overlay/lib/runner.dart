@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'focus_animal.dart';
 import 'sprites.dart';
@@ -11,30 +10,33 @@ class SideRunner extends StatelessWidget {
   const SideRunner({super.key, required this.animal, required this.size, required this.phase, this.air = false, this.sad = false});
 
   static const _keys = {
-    Animal.cerdo: 'run_pig',
-    Animal.unicornio: 'run_unicorn',
-    Animal.cocodrilo: 'run_dragon',
-    Animal.tigre: 'run_tiger',
+    Animal.cerdo: 'fr_pig',
+    Animal.unicornio: 'fr_unicorn',
+    Animal.cocodrilo: 'fr_dragon',
+    Animal.tigre: 'fr_tiger',
   };
 
   @override
   Widget build(BuildContext context) {
-    final bob = air ? 0.0 : sin(phase * 2).abs() * size * 0.05;
-    Widget img = Image.memory(sprite(_keys[animal]!),
+    // 12 fotogramas por zancada; en el aire, el de suspensión
+    final frame = air ? (animal == Animal.unicornio ? 4 : 5) : (phase * 0.9).floor() % 12;
+    Widget img = Image.memory(sprite('${_keys[animal]!}$frame'),
         fit: BoxFit.contain,
-        alignment: const Alignment(0, 0.7),
+        alignment: Alignment.bottomCenter,
         gaplessPlayback: true,
         filterQuality: FilterQuality.medium);
     if (sad) img = ColorFiltered(colorFilter: const ColorFilter.mode(Color(0x66FF6B6B), BlendMode.srcATop), child: img);
     return SizedBox(
       width: size * 1.4,
       height: size * 1.4,
-      child: Stack(children: [
-        Positioned.fill(
-            child: Transform.translate(
-                offset: Offset(0, -bob),
-                child: Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(-1, 1, 1), child: img))),
-      ]),
+      // el lienzo es algo mayor que la caja para que el animal se vea grande; patas a ras de suelo
+      child: OverflowBox(
+          maxWidth: size * 1.9,
+          maxHeight: size * 2.2,
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+              padding: EdgeInsets.only(bottom: size * 0.22),
+              child: SizedBox(width: size * 1.8, height: size * 2.0, child: img))),
     );
   }
 }

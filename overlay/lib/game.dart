@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'runner.dart';
 import 'care_core.dart';
 import 'data.dart';
 import 'focus_animal.dart';
+import 'sprites.dart';
 
 const double _sz = 60; // tamaño del animal en el juego
 const double _px = 84; // posición horizontal del animal
@@ -58,7 +60,44 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _loadArt();
   }
+
+  bool _cached = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cached) return;
+    _cached = true;
+    final p = const {
+      Animal.cerdo: 'fr_pig',
+      Animal.unicornio: 'fr_unicorn',
+      Animal.cocodrilo: 'fr_dragon',
+      Animal.tigre: 'fr_tiger',
+    }[widget.animal]!;
+    for (int i = 0; i < 12; i++) {
+      precacheImage(MemoryImage(sprite('$p$i')), context);
+    }
+  }
+
+  final Map<String, ui.Image> art = {};
+
+  Future<void> _loadArt() async {
+    for (final k in const ['rn_c1', 'rn_c2', 'rn_c3', 'rn_c4', 'rn_c5', 'rn_b1', 'rn_b2', 'rn_b3', 'rn_weed',
+      'fr_bird0', 'fr_bird1', 'fr_bird2', 'fr_bird3', 'fr_bird4', 'fr_bird5',
+      'fr_bird6', 'fr_bird7', 'fr_bird8', 'fr_bird9', 'fr_bird10', 'fr_bird11']) {
+      final codec = await ui.instantiateImageCodec(sprite(k));
+      final frame = await codec.getNextFrame();
+      art[k] = frame.image;
+    }
+    if (mounted) setState(() {});
+  }
+
+  static const _cacti = ['rn_c1', 'rn_c2', 'rn_c4', 'rn_c5'];
+  static const _bushes = ['rn_c3', 'rn_b1', 'rn_b2', 'rn_b3'];
+  String _cactus() => _cacti[rnd.nextInt(_cacti.length)];
+  String _bush() => _bushes[rnd.nextInt(_bushes.length)];
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState st) {
@@ -140,10 +179,6 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
     if (playing && !paused && y == 0 && stumble <= 0) duck = 0.55;
   }
 
-  static const _small = ['🪨', '🍄', '🪨', '🧊', '🪨'];
-  static const _tall = ['🌵', '🌵', '🌲', '⛄', '🌋'];
-  static const _fly = ['🦅', '🦅', '🦇', '🕊️', '🐉'];
-  static const _wall = ['📦', '🧱', '🧱', '🧊', '🪨'];
   static const _pit = ['💧', '🔥', '🕳️', '❄️', '🔥'];
   static const _logE = ['🪵', '🪵', '🪵', '🧊', '🔥'];
   static const biomes = ['Pradera ☀️', 'Atardecer 🌇', 'Noche 🌙', 'Nieve ❄️', 'Volcán 🌋'];
@@ -158,60 +193,57 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
     }
     final b = (level ~/ 3) % 5; // el paisaje cambia cada 3 niveles
     final pool = <int>[0, 1];
-    if (level >= 1) pool.addAll([2, 8]);
+    if (level >= 1) pool.addAll([2, 8, 14]); // 14: bola del desierto
     if (level >= 2) pool.add(3);
-    if (level >= 3) pool.addAll([4, 12]); // 12: muralla alta (doble salto)
+    if (level >= 3) pool.addAll([4, 12]); // 12: duna alta (doble salto)
     if (level >= 4) pool.add(13); // 13: obstáculo ancho (mantener pulsado para planear)
     if (level >= 4) pool.addAll([5, 7]);
     if (level >= 5) pool.add(10);
     if (level >= 6) pool.addAll([6, 9]);
     if (level >= 8) pool.add(11);
     final x = worldW + 30;
-    final t = _tall[b];
     double extra = 0;
     switch (pool[rnd.nextInt(pool.length)]) {
       case 0:
-        obs.add(_Obs(x, 26, 36, 0, t));
+        obs.add(_Obs(x, 26, 36, 0, _cactus()));
         break;
       case 1:
-        obs.add(_Obs(x, 30, 26, 0, _small[b]));
+        obs.add(_Obs(x, 30, 26, 0, _bush()));
         break;
       case 2:
-        obs.add(_Obs(x, 28, 54, 0, t));
+        obs.add(_Obs(x, 28, 54, 0, _cactus()));
         break;
       case 3:
-        obs.add(_Obs(x, 54, 36, 0, '$t$t'));
+        obs.add(_Obs(x, 54, 36, 0, '${_cactus()},${_bush()}'));
         break;
       case 4:
-        obs.add(_Obs(x, 34, 22, 6, _fly[b], bird: true)); // saltar
+        obs.add(_Obs(x, 34, 22, 6, 'rn_bird', bird: true)); // saltar
         break;
       case 5:
-        obs.add(_Obs(x, 34, 20, 34, _fly[b], bird: true)); // agacharse
+        obs.add(_Obs(x, 34, 20, 34, 'rn_bird', bird: true)); // agacharse
         break;
       case 6:
-        obs.add(_Obs(x, 82, 36, 0, '$t$t$t'));
+        obs.add(_Obs(x, 82, 36, 0, '${_bush()},${_cactus()},${_bush()}'));
         break;
       case 7:
-        obs.add(_Obs(x, 58, 54, 0, '$t$t'));
+        obs.add(_Obs(x, 58, 54, 0, '${_cactus()},${_cactus()}'));
         break;
       case 8:
         obs.add(_Obs(x, 46, 22, 0, _logE[b]));
         break;
       case 9: // obstáculo y, justo después, un ave: saltar y agacharse
-        obs.add(_Obs(x, 28, 54, 0, t));
-        obs.add(_Obs(x + 230, 34, 20, 34, _fly[b], bird: true));
+        obs.add(_Obs(x, 28, 54, 0, _cactus()));
+        obs.add(_Obs(x + 230, 34, 20, 34, 'rn_bird', bird: true));
         extra = 230;
         break;
       case 10: // escalera: 3 alturas seguidas
-        obs.add(_Obs(x, 28, 26, 0, _small[b]));
-        obs.add(_Obs(x + 28, 28, 40, 0, t));
-        obs.add(_Obs(x + 56, 28, 54, 0, t));
+        obs.add(_Obs(x, 28, 26, 0, _bush()));
+        obs.add(_Obs(x + 28, 28, 40, 0, _cactus()));
+        obs.add(_Obs(x + 56, 28, 54, 0, _cactus()));
         extra = 56;
         break;
-      case 12: // muralla de 3 bloques: hace falta doble salto
-        for (int k = 0; k < 3; k++) {
-          obs.add(_Obs(x, 34, 36, 36.0 * k, _wall[b]));
-        }
+      case 12: // duna muy alta: hace falta doble salto
+        obs.add(_Obs(x, 40, 108, 0, 'dune'));
         extra = 40;
         break;
       case 13: // charco/lava ancho: hay que planear
@@ -222,9 +254,12 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
           extra = w;
         }
         break;
+      case 14: // bola del desierto rodando hacia ti
+        obs.add(_Obs(x, 36, 40, 0, 'rn_weed'));
+        break;
       default: // dos aves seguidas
-        obs.add(_Obs(x, 34, 20, 34, _fly[b], bird: true));
-        obs.add(_Obs(x + 100, 34, 20, 34, _fly[b], bird: true));
+        obs.add(_Obs(x, 34, 20, 34, 'rn_bird', bird: true));
+        obs.add(_Obs(x + 100, 34, 20, 34, 'rn_bird', bird: true));
         extra = 100;
     }
     spawn = (gap + extra) / speed;
@@ -311,7 +346,7 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
     final ph = ducking ? 32.0 : 50.0;
     var crashed = false;
     for (final o in obs) {
-      o.x -= sp * dt + (o.bird ? 70 * dt : 0);
+      o.x -= sp * dt + (o.bird ? 70 * dt : (o.e == 'rn_weed' && !falling ? 60 * dt : 0));
       if (!falling && o.x + o.w - 4 > _px - 13 && o.x + 4 < _px + 13) {
         if (y < o.base + o.h - 2 && y + ph > o.base + 2) crashed = true;
       }
@@ -415,7 +450,7 @@ class _GameState extends State<GameScreen> with SingleTickerProviderStateMixin, 
                 Positioned.fill(
                   child: CustomPaint(
                       painter: _GamePainter(
-                          widget.animal, gy, scroll, meters, obs, puffs, y, stumble)),
+                          widget.animal, gy, scroll, meters, obs, puffs, y, stumble, art)),
                 ),
                 Positioned(
                   left: _px - 0.7 * _sz,
@@ -464,7 +499,38 @@ class _GamePainter extends CustomPainter {
   final double gy, scroll, meters, y, stumble;
   final List<_Obs> obs;
   final List<_Puff> puffs;
-  _GamePainter(this.animal, this.gy, this.scroll, this.meters, this.obs, this.puffs, this.y, this.stumble);
+  final Map<String, ui.Image> art;
+  _GamePainter(this.animal, this.gy, this.scroll, this.meters, this.obs, this.puffs, this.y, this.stumble, this.art);
+
+  // imagen apoyada en `foot`, con la altura pedida
+  void _img(Canvas c, String k, Offset foot, double h, {bool flip = false}) {
+    final im = art[k];
+    if (im == null) return;
+    final w = h * im.width / im.height;
+    c.save();
+    c.translate(foot.dx, foot.dy);
+    if (flip) c.scale(-1, 1);
+    c.drawImageRect(im, Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
+        Rect.fromLTWH(-w / 2, -h, w, h), Paint()..filterQuality = FilterQuality.medium);
+    c.restore();
+  }
+
+  // duna: cresta curva con cara en sombra
+  void _dune(Canvas c, double cx, double base, double w, double h, Color light, Color shade) {
+    final body = Path()
+      ..moveTo(cx - w / 2, base)
+      ..quadraticBezierTo(cx - w * 0.14, base - h * 0.4, cx + w * 0.04, base - h)
+      ..quadraticBezierTo(cx + w * 0.2, base - h * 0.45, cx + w / 2, base)
+      ..close();
+    c.drawPath(body, Paint()..color = light);
+    final side = Path()
+      ..moveTo(cx + w * 0.04, base - h)
+      ..quadraticBezierTo(cx + w * 0.2, base - h * 0.45, cx + w / 2, base)
+      ..lineTo(cx + w * 0.08, base)
+      ..quadraticBezierTo(cx + w * 0.16, base - h * 0.55, cx + w * 0.04, base - h)
+      ..close();
+    c.drawPath(side, Paint()..color = shade);
+  }
 
   // 5 paisajes: pradera, atardecer, noche, nieve, volcán
   static const _top = [Color(0xFF8EC9F5), Color(0xFFFF9A6B), Color(0xFF1B1F4F), Color(0xFFA9C7E8), Color(0xFF3A0D12)];
@@ -514,17 +580,10 @@ class _GamePainter extends CustomPainter {
     for (int layer = 0; layer < 2; layer++) {
       final w = layer == 0 ? 220.0 : 150.0;
       final hgt = layer == 0 ? 95.0 : 60.0;
-      final col = Color.lerp(bot, const Color(0xFF6C5BA8), layer == 0 ? 0.3 : 0.5)!;
+      final col = Color.lerp(bot, const Color(0xFFD99A5B), layer == 0 ? 0.45 : 0.7)!;
       final off = (scroll * (layer == 0 ? 0.05 : 0.12)) % w;
       for (double x = -w; x < s.width + w; x += w) {
-        final cx = x - off + w;
-        c.drawPath(
-            Path()
-              ..moveTo(cx - w * 0.6, gy)
-              ..lineTo(cx, gy - hgt)
-              ..lineTo(cx + w * 0.6, gy)
-              ..close(),
-            Paint()..color = col);
+        _dune(c, x - off + w, gy, w * 1.5, hgt * 1.5, col, Color.lerp(col, const Color(0xFF8A5230), 0.3)!);
       }
     }
     // nubes
@@ -572,7 +631,7 @@ class _GamePainter extends CustomPainter {
     }
     for (int k = 0; k < 4; k++) {
       final x = (k * 260.0 - scroll) % (s.width + 260);
-      _emoji(c, '🌿', Offset(x, gy + 4), 16);
+      _img(c, k.isEven ? 'rn_b3' : 'rn_b2', Offset(x, gy + 34), 22);
     }
     // sombras y obstáculos
     for (final o in obs) {
@@ -580,8 +639,25 @@ class _GamePainter extends CustomPainter {
         c.drawOval(Rect.fromCenter(center: Offset(o.x + o.w / 2, gy + 3), width: o.w, height: 6),
             Paint()..color = const Color(0x33000000));
       }
-      final bob = o.bird ? sin(scroll * 0.05 + o.x) * 3 : 0.0;
-      _emoji(c, o.e, Offset(o.x + o.w / 2, gy - o.base - o.h / 2 - 2 + bob), o.h * 1.1);
+      final cx = o.x + o.w / 2;
+      if (o.bird) {
+        // aleteo con 12 fotogramas; volando hacia la izquierda
+        final frame = ((scroll + o.x) / 22).floor() % 12;
+        _img(c, 'fr_bird$frame', Offset(cx, gy - o.base - o.h / 2 + o.h), o.h * 3.0, flip: true);
+      } else if (o.e == 'dune') {
+        _dune(c, cx, gy + 2, o.w * 2.8, o.h + 10, const Color(0xFFF0B870), const Color(0xFFB9743F));
+      } else if (o.e == 'rn_weed') {
+        final hop = sin(scroll * 0.07).abs() * 5;
+        _img(c, 'rn_weed', Offset(cx, gy - hop + 4), o.h * 1.3, flip: true);
+      } else if (o.e.startsWith('rn_')) {
+        final list = o.e.split(',');
+        final slot = o.w / list.length;
+        for (int n = 0; n < list.length; n++) {
+          _img(c, list[n], Offset(o.x + slot * (n + 0.5), gy + 6), o.h * 1.3);
+        }
+      } else {
+        _emoji(c, o.e, Offset(cx, gy - o.base - o.h / 2 - 2), o.h * 1.1);
+      }
     }
     // sombra y polvo del animal
     c.drawOval(
