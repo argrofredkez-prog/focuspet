@@ -149,12 +149,7 @@ class _FocusAnimalState extends State<FocusAnimal> with TickerProviderStateMixin
                   child: Stack(alignment: Alignment.center, children: [
                     if (ride && !car && widget.acc.contains('a_scooter')) layer('scooter', 6.8, 28.7, 80),
                     if (ride && !car && widget.acc.contains('a_surf')) layer('surf', 15, 88, 70),
-                    // bebé unicornio con objeto de las láminas: imagen completa
-                    if (_babyArt != null)
-                      Positioned(
-                          bottom: sz * 0.2,
-                          child: Image.memory(sprite(_babyArt!), height: sz * 1.05, gaplessPlayback: true, filterQuality: FilterQuality.medium))
-                    else if (car)
+                    if (car)
                       // el animal va dentro del coche: solo se le ve la cabeza, como en la imagen
                       Positioned(
                           left: 0,
@@ -181,15 +176,6 @@ class _FocusAnimalState extends State<FocusAnimal> with TickerProviderStateMixin
         },
       ),
     ));
-  }
-
-  String? get _babyArt {
-    if (widget.egg || widget.stage != 1 || widget.animal != Animal.unicornio || widget.mode == 0 || widget.mode == 2) return null;
-    if (widget.acc.contains('b_muslin')) return 'bu_muslin';
-    if (widget.acc.contains('b_teddy')) return 'bu_teddy';
-    if (widget.acc.contains('b_rattle')) return 'bu_rattle';
-    if (widget.acc.contains('b_suit')) return 'bu_suit';
-    return null;
   }
 
   Widget _zzz(double p, Color color) => Positioned(
@@ -529,8 +515,9 @@ class _AnimalPainter extends CustomPainter {
       _book(c);
       c.restore();
     }
-    if (stage == 1 && mode != 0 && mode != 2 && !_babyHold) _starProp(c); // bebé: sujeta una estrella sonriente con las dos patitas
+    if (stage == 1 && mode != 0 && mode != 2 && !_babyHold && !acc.contains('b_teddy') && !acc.contains('b_muslin')) _starProp(c); // bebé: sujeta una estrella sonriente con las dos patitas
     _paws(c);
+    if (stage == 1 && mode != 0 && acc.contains('b_muslin')) _muslin(c); // envuelve cuerpo y patitas
     _claps(c);
     _accessories(c, neck: true);
     c.restore();
@@ -538,6 +525,7 @@ class _AnimalPainter extends CustomPainter {
     _headXf(c);
     _ears(c);
     _head(c);
+    if (stage == 1 && acc.contains('b_suit') && !acc.contains('b_bonnet')) _bonnet(c); // gorro del trajecito
     c.save();
     if (stage == 1) {
       c.translate(50, 38); // bebé: ojos y carita más grandes
@@ -1105,15 +1093,74 @@ class _AnimalPainter extends CustomPainter {
   }
 
   // ---------------- ropa y objetos de bebé comprados en la tienda ----------------
-  bool get _babyHold => acc.contains('b_bottle') || acc.contains('b_rattle') || acc.contains('b_teddy');
+  bool get _babyHold => acc.contains('b_bottle') || acc.contains('b_rattle');
 
   void _babyWear(Canvas c) {
+    if (acc.contains('b_suit')) _suit(c);
     if (acc.contains('b_diaper')) _diaper(c);
     if (mode != 0 && mode != 2) {
       if (acc.contains('b_bottle')) _bottle(c);
       if (acc.contains('b_rattle')) _rattle(c);
-      if (acc.contains('b_teddy')) _teddy(c);
+      if (acc.contains('b_teddy')) {
+        // sobre el brazo, meciéndose; la patita queda por delante
+        c.save();
+        c.translate(39, 66);
+        c.rotate(-0.16 + 0.08 * sin(DateTime.now().millisecondsSinceEpoch / 450));
+        c.scale(0.95);
+        c.translate(-50, -66);
+        _teddy(c);
+        c.restore();
+      }
     }
+  }
+
+  void _suit(Canvas c) {
+    const pink = Color(0xFFF9D3DF), mint = Color(0xFFD5EFE6), line = Color(0xFFB98A93);
+    final r = Rect.fromCenter(center: const Offset(50, 68), width: 43, height: 41);
+    // mangas hasta las patitas
+    final hl = _hand;
+    for (final side in const [false, true]) {
+      final sh = Offset(side ? 66 : 34, 58), end = side ? Offset(100 - hl.dx, hl.dy) : hl;
+      c.drawLine(sh, end, _l(line, 10.5));
+      c.drawLine(sh, end, _l(side ? mint : pink, 8.5));
+    }
+    c.save();
+    c.clipPath(Path()..addOval(r));
+    c.drawRect(const Rect.fromLTRB(28, 57, 50, 90), _f(pink));
+    c.drawRect(const Rect.fromLTRB(50, 57, 72, 90), _f(mint));
+    c.restore();
+    c.drawArc(r, -0.35, pi + 0.7, false, _l(line, 1.1));
+    c.drawLine(const Offset(50, 60), const Offset(50, 87), _l(line, 0.8));
+    for (final y in const [63.0, 70.0, 77.0, 84.0]) {
+      c.drawCircle(Offset(50, y), 1.2, _f(Colors.white));
+      c.drawCircle(Offset(50, y), 1.2, _l(line, 0.6));
+    }
+    for (final o in const [Offset(38, 68), Offset(42, 81), Offset(63, 76)]) {
+      c.drawPath(_starP(o, 2.4), _f(const Color(0xFFFFE27A)));
+    }
+    for (final x in const [44.0, 56.0]) {
+      c.drawOval(Rect.fromCenter(center: Offset(x, 57), width: 13, height: 6), _f(Colors.white));
+      c.drawOval(Rect.fromCenter(center: Offset(x, 57), width: 13, height: 6), _l(line, 0.8));
+    }
+  }
+
+  void _muslin(Canvas c) {
+    const cloth = Color(0xFFFFF6E6), line = Color(0xFFCFAE8C);
+    final wrap = Path()
+      ..moveTo(28, 57)
+      ..quadraticBezierTo(50, 68, 72, 57)
+      ..cubicTo(80, 72, 74, 92, 50, 92)
+      ..cubicTo(26, 92, 20, 72, 28, 57)
+      ..close();
+    c.drawPath(wrap, _f(cloth));
+    c.drawPath(wrap, _l(line, 1.1));
+    // pliegues cruzados
+    c.drawPath(Path()..moveTo(28, 60)..quadraticBezierTo(52, 68, 70, 84), _l(line, 0.9));
+    c.drawPath(Path()..moveTo(72, 60)..quadraticBezierTo(58, 70, 46, 74), _l(line, 0.9));
+    c.drawPath(_starP(const Offset(36, 76), 2.4), _f(const Color(0xFFFFD97A)));
+    c.drawPath(_starP(const Offset(61, 68), 2.2), _f(const Color(0xFFF6B7C9)));
+    c.drawPath(_starP(const Offset(52, 85), 2.2), _f(const Color(0xFFA9DCCB)));
+    c.drawCircle(const Offset(66, 79), 1.8, _f(const Color(0xFFC9C2F0)));
   }
 
   void _bonnet(Canvas c) {
@@ -1169,8 +1216,6 @@ class _AnimalPainter extends CustomPainter {
     c.drawCircle(const Offset(53.2, 57.5), 1, _f(line));
     c.drawCircle(const Offset(50, 61), 1.1, _f(line));
     c.drawCircle(const Offset(50, 67), 2, _f(const Color(0xFFF6A9C8))); // lazo
-    ball(39.5, 68, 4); // patitas que lo abrazan
-    ball(60.5, 68, 4);
   }
 
   // ---------------- bebé (según las imágenes de referencia) ----------------
