@@ -5,9 +5,10 @@ import 'dart:math';
 
 class CareItem {
   final String id, emoji, name, kind; // kind: food | potion
-  final int price, xp, minLevel;
+  final int basePrice, xp, minLevel;
+  int get price => (basePrice * CareCfg.carePriceFactor).ceil();
   final double hunger, happiness, health, energy;
-  const CareItem(this.id, this.emoji, this.name, this.kind, this.price,
+  const CareItem(this.id, this.emoji, this.name, this.kind, this.basePrice,
       {this.hunger = 0, this.happiness = 0, this.health = 0, this.energy = 0, this.xp = 0, this.minLevel = 1});
 }
 
@@ -74,14 +75,17 @@ class CareCfg {
   static const int babyDays = 7, teenDays = 10; // duración mínima de cada etapa
 
   // ---- estudio: el tiempo de estudio da monedas y XP ----
-  static const double minutesPerCoin = 5.0, sleepMinutesPerCoin = 20.0;
+  static const double minutesPerCoin = 3.0, sleepMinutesPerCoin = 12.0; // 20/h estudio, 5/h dormir
+  static const double looseCoinFactor = 0.5; // no estricto: mitad de monedas
   static const double softFactor = 0.4; // modo no estricto
-  static const List<List<double>> longSession = [
-    [120, 1.4],
-    [60, 1.25],
-    [30, 1.1],
-  ]; // [más de X minutos, multiplicador]
+  static const int longSessionMinutes = 180; // bonus solo si dura MÁS
+  static const double longSessionBonus = 1.5;
   static const double studyXpPerMinute = 0.5, sleepXpFactor = 0.25;
+
+  // ---- precios ----
+  static const double shopPriceFactor = 1.5, carePriceFactor = 1.5;
+  static const double exclusiveFactor = 1.5; // recargo extra de los artículos ✨
+  static const Set<String> exclusiveIds = {'a_car', 'a_surf', 'a_scooter', 'a_skates', 'a_crown', 'a_tiara', 'a_halo', 'a_wings', 'a_butterfly', 'a_cape', 's_galaxy', 's_space', 's_paradise', 's_lagoon'};
 
   // ---- descuento por cantidad ----
   static double bulkDiscount(int n) => n >= 10 ? 0.25 : (n >= 5 ? 0.18 : (n >= 3 ? 0.10 : 0.0));
@@ -161,15 +165,10 @@ class CareCfg {
   }
 
   static int studyCoins(int minutes, {required bool sleep, required bool strict}) {
-    var mult = 1.0;
-    for (final r in longSession) {
-      if (minutes > r[0]) {
-        mult = r[1];
-        break;
-      }
-    }
-    final base = sleep ? minutes / sleepMinutesPerCoin : minutes / minutesPerCoin * mult;
-    return max(1, (base * (strict ? 1.0 : softFactor)).round());
+    if (sleep) return max(1, (minutes / sleepMinutesPerCoin).round()); // dormir: sin modos ni bonus
+    final mult = minutes > longSessionMinutes ? longSessionBonus : 1.0;
+    final base = minutes / minutesPerCoin * mult;
+    return max(1, (base * (strict ? 1.0 : looseCoinFactor)).round());
   }
 
   static int studyXp(int minutes, {required bool sleep, required bool strict}) =>

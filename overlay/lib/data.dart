@@ -42,7 +42,9 @@ class Item {
   const Item(this.id, this.name, this.emoji, this.price, this.kind,
       {this.hunger = 0, this.xp = 0, this.animal, this.slot = '', this.img});
   // precio real en monedas (x2,5, redondeado a múltiplos de 5)
-  int get cost => (price / 2).round() * 5;
+  bool get exclusive => CareCfg.exclusiveIds.contains(id);
+  int get cost =>
+      ((price / 2).round() * 5 * CareCfg.shopPriceFactor * (exclusive ? CareCfg.exclusiveFactor : 1.0)).round();
 }
 
 const catalog = <Item>[
@@ -51,17 +53,17 @@ const catalog = <Item>[
   Item('a_bow', 'Lazo', '🎀', 30, 'acc', slot: 'head'),
   Item('a_headphones', 'Auriculares', '🎧', 45, 'acc', slot: 'head'),
   Item('a_hat', 'Sombrero', '🎩', 50, 'acc', slot: 'head'),
-  Item('a_crown', 'Corona', '👑', 80, 'acc', slot: 'head'),
+  Item('a_crown', '✨ Corona', '👑', 80, 'acc', slot: 'head'),
   Item('a_scarf', 'Bufanda', '🧣', 25, 'acc', slot: 'neck'),
   Item('a_bowtie', 'Pajarita', '👔', 35, 'acc', slot: 'neck'),
   Item('a_wizard', 'Sombrero de mago', '🧙', 70, 'acc', slot: 'head'),
   Item('a_chef', 'Gorro de chef', '👨‍🍳', 45, 'acc', slot: 'head'),
   Item('a_antlers', 'Astas de reno', '🦌', 55, 'acc', slot: 'head'),
-  Item('a_halo', 'Aureola', '😇', 60, 'acc', slot: 'head'),
+  Item('a_halo', '✨ Aureola', '😇', 60, 'acc', slot: 'head'),
   Item('a_pirate', 'Parche pirata', '🏴‍☠️', 40, 'acc', slot: 'eyes'),
   Item('a_mustache', 'Bigote', '🥸', 30, 'acc', slot: 'face'),
-  Item('a_cape', 'Capa de superhéroe', '🦸', 90, 'acc', slot: 'back'),
-  Item('a_wings', 'Alas de ángel', '👼', 100, 'acc', slot: 'back'),
+  Item('a_cape', '✨ Capa de superhéroe', '🦸', 90, 'acc', slot: 'back'),
+  Item('a_wings', '✨ Alas de ángel', '👼', 100, 'acc', slot: 'back'),
   Item('a_balloon', 'Globo', '🎈', 35, 'acc', slot: 'hand'),
   // Gorros
   Item('a_beanie', 'Gorro de lana', '🧶', 35, 'acc', slot: 'head'),
@@ -73,10 +75,10 @@ const catalog = <Item>[
   Item('g_sun', 'Gafas de sol', '🕶️', 40, 'acc', slot: 'glasses'),
   Item('g_square', 'Gafas cuadradas', '👓', 35, 'acc', slot: 'glasses'),
   // objetos exclusivos (según las imágenes del proyecto)
-  Item('a_skates', 'Patines', '🛼', 120, 'acc', slot: 'ride'),
-  Item('a_scooter', 'Patinete', '🛴', 160, 'acc', slot: 'ride'),
-  Item('a_surf', 'Tabla de surf', '🏄', 180, 'acc', slot: 'ride'),
-  Item('a_car', 'Coche descapotable', '🏎️', 320, 'acc', slot: 'ride'),
+  Item('a_skates', '✨ Patines', '🛼', 120, 'acc', slot: 'ride'),
+  Item('a_scooter', '✨ Patinete', '🛴', 160, 'acc', slot: 'ride'),
+  Item('a_surf', '✨ Tabla de surf', '🏄', 180, 'acc', slot: 'ride'),
+  Item('a_car', '✨ Coche descapotable', '🏎️', 320, 'acc', slot: 'ride'),
   // ropa y objetos de la etapa bebé
   Item('b_muslin', 'Muselina', '☁️', 14, 'acc', slot: 'back'),
   Item('b_suit', 'Trajecito y gorro', '🌈', 18, 'acc', slot: 'back'),
@@ -99,7 +101,7 @@ const catalog = <Item>[
   Item('a_hb_flower', 'Diadema de flores', '🌼', 45, 'acc', slot: 'head'),
   Item('a_hb_cat', 'Diadema de gatito', '🐱', 45, 'acc', slot: 'head'),
   Item('a_hb_rainbow', 'Diadema arcoíris', '🌈', 50, 'acc', slot: 'head'),
-  Item('a_tiara', 'Tiara', '💎', 75, 'acc', slot: 'head'),
+  Item('a_tiara', '✨ Tiara', '💎', 75, 'acc', slot: 'head'),
   // Gorras y gorros nuevos
   Item('a_cap_pink', 'Gorra rosa', '🧢', 40, 'acc', slot: 'head'),
   Item('a_cap_blue', 'Gorra azul', '🧢', 40, 'acc', slot: 'head'),
@@ -115,14 +117,14 @@ const catalog = <Item>[
   Item('a_neck_bell', 'Cascabel', '🔔', 30, 'acc', slot: 'neck'),
   Item('a_wand', 'Varita mágica', '🪄', 60, 'acc', slot: 'hand'),
   Item('a_lolli', 'Piruleta gigante', '🍭', 35, 'acc', slot: 'hand'),
-  Item('a_butterfly', 'Alas de mariposa', '🦋', 95, 'acc', slot: 'back'),
+  Item('a_butterfly', '✨ Alas de mariposa', '🦋', 95, 'acc', slot: 'back'),
   Item('a_backpack', 'Mochila', '🎒', 55, 'acc', slot: 'back'),
   Item('a_stickers', 'Pegatinas de estrella', '✨', 25, 'acc', slot: 'face'),
   Item('a_freckles', 'Pecas', '🟤', 20, 'acc', slot: 'face'),
   // Fondos kawaii
   Item('s_candy', 'Mundo de caramelo', '🍭', 60, 'scene'),
   Item('s_cloud', 'Nubes de algodón', '☁️', 60, 'scene'),
-  Item('s_galaxy', 'Galaxia kawaii', '🪐', 90, 'scene'),
+  Item('s_galaxy', '✨ Galaxia kawaii', '🪐', 90, 'scene'),
   Item('s_sea', 'Fondo del mar', '🐠', 70, 'scene'),
   Item('s_mush', 'Bosque de setas', '🍄', 70, 'scene'),
   Item('s_bakery', 'Pastelería', '🧁', 80, 'scene'),
@@ -132,7 +134,7 @@ const catalog = <Item>[
   Item('s_meadow', 'Pradera florida', '🌼', 75, 'scene'),
   Item('s_balloons', 'Pradera de globos', '🎈', 80, 'scene'),
   Item('s_farm', 'Granja feliz', '🐮', 75, 'scene'),
-  Item('s_space', 'Universo', '🚀', 95, 'scene'),
+  Item('s_space', '✨ Universo', '🚀', 95, 'scene'),
   Item('s_desert', 'Desierto', '🌵', 70, 'scene'),
   Item('s_autumn', 'Bosque de otoño', '🍂', 75, 'scene'),
   Item('s_city', 'Ciudad de noche', '🌃', 90, 'scene'),
@@ -140,8 +142,8 @@ const catalog = <Item>[
   Item('s_lakesun', 'Lago al atardecer', '🌅', 85, 'scene'),
   Item('s_beach', 'Playa soleada', '🏖️', 80, 'scene'),
   Item('s_beachsun', 'Playa al atardecer', '🌇', 85, 'scene'),
-  Item('s_paradise', 'Paraíso tropical', '🦩', 90, 'scene'),
-  Item('s_lagoon', 'Laguna cristalina', '🐢', 90, 'scene'),
+  Item('s_paradise', '✨ Paraíso tropical', '🦩', 90, 'scene'),
+  Item('s_lagoon', '✨ Laguna cristalina', '🐢', 90, 'scene'),
 ];
 
 

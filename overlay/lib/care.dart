@@ -817,10 +817,10 @@ class _CareState extends State<CareScreen> with TickerProviderStateMixin, Widget
                         style: TextStyle(color: ink, fontWeight: FontWeight.w700)))),
           if (_brush != null && room != 1)
             Positioned(
-                left: _brush!.dx - 32,
-                top: _brush!.dy - 30,
+                left: _brush!.dx - 55,
+                top: _brush!.dy - 165, // por encima del dedo, para que no lo tape
                 child: IgnorePointer(
-                    child: Image.memory(sprite('brush'), width: 120, gaplessPlayback: true))),
+                    child: Image.memory(sprite('brush'), width: 160, gaplessPlayback: true))),
         ]);
       });
 
